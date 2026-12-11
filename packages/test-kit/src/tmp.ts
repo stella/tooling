@@ -59,8 +59,12 @@ export const withTestTmpDir = async <T>(
   body: (dir: TestTmpDir) => T | Promise<T>,
   prefix?: string,
 ): Promise<T> => {
-  await using dir = await createTestTmpDir(prefix);
-  return await body(dir);
+  const dir = await createTestTmpDir(prefix);
+  try {
+    return await body(dir);
+  } finally {
+    await dir.remove();
+  }
 };
 
 export type TestTmpDirSlot = {
