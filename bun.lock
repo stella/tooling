@@ -78,7 +78,7 @@
     },
     "packages/test-kit": {
       "name": "@stll/test-kit",
-      "version": "0.5.1",
+      "version": "0.6.0",
       "dependencies": {
         "@stll/time": "0.4.3",
         "better-result": "3.0.1",
