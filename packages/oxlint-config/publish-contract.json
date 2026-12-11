@@ -59,17 +59,6 @@
         },
         "default": "./dist/publish-build-target-nuxt-helper.mjs"
       },
-      "./declaration-only-dts": {
-        "import": {
-          "types": "./dist/publish-build-target-vite-dts-helper.d.mts",
-          "default": "./dist/publish-build-target-vite-dts-helper.mjs"
-        },
-        "require": {
-          "types": "./dist/publish-build-target-vite-dts-helper.d.cts",
-          "default": "./dist/publish-build-target-vite-dts-helper.cjs"
-        },
-        "default": "./dist/publish-build-target-vite-dts-helper.mjs"
-      },
       "./dependabot": {
         "import": {
           "types": "./dist/dependabot.d.mts",
