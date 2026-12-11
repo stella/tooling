@@ -1,5 +1,11 @@
 # @stll/test-kit
 
+## 0.6.0
+
+### Minor Changes
+
+- [#296](https://github.com/stella/tooling/pull/296) [`a4261b2`](https://github.com/stella/tooling/commit/a4261b289cd3bc9929baea64ccbf6e8246498205) Thanks [@jan-kubica](https://github.com/jan-kubica)! - Export `@stll/test-kit/retry-loopback` as a standalone Node/Playwright-compatible subpath with no `bun:` imports.
+
 ## 0.5.1
 
 ### Patch Changes
