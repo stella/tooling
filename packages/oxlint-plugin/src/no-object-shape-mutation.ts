@@ -7,9 +7,9 @@
 import { eslintCompatPlugin, type Plugin } from "@oxlint/plugins";
 
 import {
-  getPropertyName,
   isAstNode,
   isIdentifier,
+  memberPropertyName,
   unwrapExpression,
 } from "./utils.js";
 
@@ -35,7 +35,7 @@ const isHostMapTarget = (node: unknown): boolean => {
     return true;
   }
   if (isMemberExpression(target)) {
-    const property = getPropertyName(target.property);
+    const property = memberPropertyName(target);
     if (property !== null && HOST_MAP_PROPERTIES.has(property)) {
       return true;
     }
@@ -63,7 +63,7 @@ const isFreshObjectTarget = (node: unknown): boolean => {
     target.type === "CallExpression" &&
     isMemberExpression(target.callee) &&
     isIdentifier(target.callee.object, "Object") &&
-    getPropertyName(target.callee.property) === "create"
+    memberPropertyName(target.callee) === "create"
   ) {
     return true;
   }
@@ -73,7 +73,7 @@ const isFreshObjectTarget = (node: unknown): boolean => {
 const isObjectStaticCall = (callee: unknown, method: string): boolean =>
   isMemberExpression(callee) &&
   isIdentifier(callee.object, "Object") &&
-  getPropertyName(callee.property) === method;
+  memberPropertyName(callee) === method;
 
 const plugin: Plugin = eslintCompatPlugin({
   meta: { name: RULE_NAME },
