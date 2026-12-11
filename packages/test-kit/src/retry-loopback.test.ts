@@ -12,7 +12,9 @@ describe("isTransientLoopbackReset", () => {
       isTransientLoopbackReset(new Error("_wrapApiCall: read ECONNRESET")),
     ).toBe(true);
     expect(
-      isTransientLoopbackReset(Object.assign(new Error("reset"), { code: "ECONNRESET" })),
+      isTransientLoopbackReset(
+        Object.assign(new Error("reset"), { code: "ECONNRESET" }),
+      ),
     ).toBe(true);
     expect(
       isTransientLoopbackReset(
