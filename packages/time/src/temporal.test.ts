@@ -1,10 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { Temporal as ForcedPolyfillTemporal } from "temporal-polyfill/full/implementation";
 
+import { Temporal as BunTemporal, parsePlainDate as bunParsePlainDate, parseTimeZoneId as bunParseTimeZoneId, todayFor as bunTodayFor } from "./bun";
 import { Temporal } from "./index";
 
 const implementations = [
   { name: "native when available, otherwise polyfill", Temporal },
+  { name: "bun native entry", Temporal: BunTemporal },
   { name: "forced polyfill", Temporal: ForcedPolyfillTemporal },
 ];
 
@@ -40,6 +42,15 @@ describe("Temporal runtime", () => {
     if (Object.hasOwn(globalThis, "Temporal")) {
       expect(Temporal.Instant).toBe(globalThis.Temporal.Instant);
       expect(Temporal.ZonedDateTime).toBe(globalThis.Temporal.ZonedDateTime);
+      expect(BunTemporal).toBe(globalThis.Temporal);
+      expect(bunParsePlainDate("2024-02-29")?.toString()).toBe("2024-02-29");
+      expect(String(bunParseTimeZoneId("europe/prague"))).toBe("Europe/Prague");
+      expect(
+        bunTodayFor(
+          "UTC",
+          BunTemporal.Instant.from("2024-01-01T00:00:00Z"),
+        ).toString(),
+      ).toBe("2024-01-01");
     }
   });
 });
