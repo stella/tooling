@@ -106,3 +106,16 @@ export const testReliabilityRules: {
   "no-checkout-writes-in-tests/no-checkout-writes-in-tests": "error",
   "no-wall-clock-bound/no-wall-clock-bound": "error",
 } satisfies Rules;
+
+export const noObjectShapeMutationPluginSpecifier =
+  "@stll/oxlint-plugin/no-object-shape-mutation";
+
+export const aotPerformancePluginSpecifiers: string[] = [
+  noObjectShapeMutationPluginSpecifier,
+] satisfies JsPlugins;
+
+export const aotPerformanceRules: {
+  "no-object-shape-mutation/no-object-shape-mutation": "error";
+} = {
+  "no-object-shape-mutation/no-object-shape-mutation": "error",
+} satisfies Rules;

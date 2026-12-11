@@ -16,6 +16,7 @@ export default defineConfig({
     "src/no-real-network-in-tests.ts",
     "src/no-checkout-writes-in-tests.ts",
     "src/no-wall-clock-bound.ts",
+    "src/no-object-shape-mutation.ts",
   ],
   format: ["esm", "cjs"],
   dts: { generator: "oxc" },

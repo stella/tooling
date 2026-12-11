@@ -166,6 +166,17 @@
           "default": "./dist/no-wall-clock-bound.cjs"
         },
         "default": "./dist/no-wall-clock-bound.mjs"
+      },
+      "./no-object-shape-mutation": {
+        "import": {
+          "types": "./dist/no-object-shape-mutation.d.mts",
+          "default": "./dist/no-object-shape-mutation.mjs"
+        },
+        "require": {
+          "types": "./dist/no-object-shape-mutation.d.cts",
+          "default": "./dist/no-object-shape-mutation.cjs"
+        },
+        "default": "./dist/no-object-shape-mutation.mjs"
       }
     },
     "main": "dist/index.mjs",
