@@ -1,5 +1,11 @@
 # @stll/test-kit
 
+## 0.5.1
+
+### Patch Changes
+
+- [#294](https://github.com/stella/tooling/pull/294) [`ebf64ef`](https://github.com/stella/tooling/commit/ebf64efc74ec17284080a3e0e0620ac18138fab2) Thanks [@jan-kubica](https://github.com/jan-kubica)! - Replace `await using` with `try`/`finally` in `withTestTmpDir` so `@stll/test-kit` parses cleanly under Node/Playwright loaders.
+
 ## 0.5.0
 
 ### Minor Changes
