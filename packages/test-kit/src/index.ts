@@ -46,3 +46,8 @@ export {
 } from "./fake-server.ts";
 export { rejectionOf } from "./rejection.ts";
 export { writeRegeneratedFile } from "./regenerate.ts";
+export {
+  type RetryLoopbackOptions,
+  isTransientLoopbackReset,
+  retryLoopbackRequest,
+} from "./retry-loopback.ts";
