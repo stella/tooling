@@ -1,5 +1,11 @@
 # @stll/test-kit
 
+## 0.5.0
+
+### Minor Changes
+
+- [#292](https://github.com/stella/tooling/pull/292) [`3a35bd1`](https://github.com/stella/tooling/commit/3a35bd180ac939077c83886ea3e9f405aec253b6) Thanks [@jan-kubica](https://github.com/jan-kubica)! - Add `retryLoopbackRequest` and `isTransientLoopbackReset` helpers for retrying idempotent loopback requests (such as Playwright `route.fetch()` against a local dev server) on transient `ECONNRESET` / `EPIPE` / `UND_ERR_SOCKET` socket resets.
+
 ## 0.4.5
 
 ### Patch Changes
