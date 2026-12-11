@@ -24,8 +24,18 @@ describe("isTransientLoopbackReset", () => {
     expect(isTransientLoopbackReset(new Error("socket hang up"))).toBe(true);
   });
 
-  test("rejects ordinary application and assertion errors", () => {
+  test("rejects ordinary application, URL, and assertion errors", () => {
     expect(isTransientLoopbackReset(new Error("404 Not Found"))).toBe(false);
+    expect(
+      isTransientLoopbackReset(
+        new Error("HTTP 404 for http://127.0.0.1/ECONNRESET"),
+      ),
+    ).toBe(false);
+    expect(
+      isTransientLoopbackReset(
+        new Error("HTTP 404 for http://127.0.0.1/EPIPE"),
+      ),
+    ).toBe(false);
     expect(isTransientLoopbackReset(new TypeError("invalid URL"))).toBe(false);
     expect(isTransientLoopbackReset(null)).toBe(false);
     expect(isTransientLoopbackReset(undefined)).toBe(false);
@@ -81,12 +91,16 @@ describe("retryLoopbackRequest", () => {
       },
       { attempts: 2, delayMs: 10, clock },
     );
-    // Flush microtasks so the first rejection enters clock.sleep(10).
-    const assertion = expect(pending).rejects.toThrow("ECONNRESET (#2)");
-    await Promise.resolve();
-    await Promise.resolve();
+    const outcome = pending.then(
+      () => undefined,
+      (error: unknown) => error,
+    );
     await clock.advance(10);
-    await assertion;
+    const error = await outcome;
+    expect(error).toBeInstanceOf(Error);
+    expect(error instanceof Error ? error.message : "").toContain(
+      "ECONNRESET (#2)",
+    );
     expect(calls).toBe(2);
   });
 });

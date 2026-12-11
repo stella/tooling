@@ -9,7 +9,7 @@ const TRANSIENT_RESET_CODES = new Set([
 ]);
 
 const TRANSIENT_RESET_MESSAGE =
-  /\b(?:ECONNRESET|EPIPE|UND_ERR_SOCKET|socket hang up)\b/u;
+  /(?:(?:^|[\s:(])(?:(?:read|write|connect|recv|send|shutdown)\s+(?:ECONNRESET|EPIPE)|socket hang up)|(?:^|:\s*)(?:ECONNRESET|EPIPE|UND_ERR_SOCKET))(?:$|[\s),.:;])/u;
 
 const MAX_CAUSE_DEPTH = 6;
 
