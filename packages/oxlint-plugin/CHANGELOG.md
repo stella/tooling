@@ -1,5 +1,11 @@
 # @stll/oxlint-plugin
 
+## 0.8.0
+
+### Minor Changes
+
+- [#288](https://github.com/stella/tooling/pull/288) [`3252d07`](https://github.com/stella/tooling/commit/3252d076ce75a68145a9a2ba687a24817033ae69) Thanks [@jan-kubica](https://github.com/jan-kubica)! - Add the `no-object-shape-mutation` rule (`@stll/oxlint-plugin/no-object-shape-mutation`, `aotPerformancePluginSpecifiers`, `aotPerformanceRules`) to disallow runtime object-shape mutations (`Object.assign` on existing targets, `Object.setPrototypeOf`, and static `delete obj.prop`).
+
 ## 0.7.2
 
 ### Patch Changes
