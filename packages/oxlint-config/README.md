@@ -842,37 +842,6 @@ Vite accepts its version-bound default plugin pipeline and the default
 options are unsupported. Nuxt accepts the version-bound builder and immutable target
 marker; foreign branded callbacks are replaced with the installed canonical hook before execution. Unapproved plugins, output transforms, and execution-order changes fail. The static guard validates the supported configuration; the nightly runner validates the actual packed JavaScript. Add a reviewed adapter when adopting another build tool.
 
-Vite libraries can generate declarations through the reviewed helper:
-
-```ts
-import { declarationOnlyDts } from "@stll/oxlint-config/declaration-only-dts";
-
-export default {
-  plugins: [
-    declarationOnlyDts({
-      directory: import.meta.dirname,
-      include: ["src/**/*"],
-      entryRoot: "src",
-    }),
-  ],
-  build: { target: "es2022", lib: { entry: "src/index.ts", formats: ["es"] } },
-};
-```
-
-This adapter requires consumer-installed `vite-plugin-dts` 5.1.2 and its
-`unplugin-dts` 1.1.2 implementation. Its dependency scope must provide TypeScript
-6.0.3 as `typescript` or the plugin's `@typescript/typescript6` fallback.
-Unsupported versions fail explicitly.
-The resolver proves a direct helper import and call in a literal plugin array;
-raw declaration plugins, opaque plugin arrays, and additional emitters fail.
-It reads the config with oxc-parser and ignores TypeScript-only syntax, so a
-TypeScript config needs no compiler; any value import of a raw emitter fails.
-Options are closed and static: include/exclude, entryRoot, pathsToAliases,
-compilerOptions.declarationMap=false, strictOutput=true, and declarationOnly=false. Hooks may
-emit only `.d.ts`, `.d.mts`, `.d.cts`, and their maps. Bundle and on-disk non-declaration
-bytes must remain unchanged across each declaration hook; this is checked during
-the actual build, without a comparison build.
-
 Nuxt modules can set both emitted targets without replacing the builder's entries:
 
 ```ts
