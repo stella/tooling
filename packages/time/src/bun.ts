@@ -1,3 +1,4 @@
+import { panic } from "better-result";
 import type { Temporal as PolyfillTemporal } from "temporal-polyfill/full";
 
 import {
@@ -9,8 +10,11 @@ import {
   type TimeZoneId,
 } from "./helpers.js";
 
-// Bun ships native globalThis.Temporal; exporting it directly avoids bundling
-// temporal-polyfill and lets Bun AOT type Temporal as a built-in value.
+// Bun >= 1.4.0 ships native globalThis.Temporal; exporting it directly avoids
+// bundling temporal-polyfill and lets Bun AOT type Temporal as a built-in value.
+if (typeof globalThis.Temporal === "undefined") {
+  panic("@stll/time requires Bun >= 1.4.0 with native globalThis.Temporal");
+}
 const NativeTemporal: typeof PolyfillTemporal = globalThis.Temporal;
 
 export { NativeTemporal as Temporal };
