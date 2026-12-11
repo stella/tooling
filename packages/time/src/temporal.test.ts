@@ -1,7 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { Temporal as ForcedPolyfillTemporal } from "temporal-polyfill/full/implementation";
 
-import { Temporal as BunTemporal, parsePlainDate as bunParsePlainDate, parseTimeZoneId as bunParseTimeZoneId, todayFor as bunTodayFor } from "./bun";
+import {
+  parsePlainDate as bunParsePlainDate,
+  parseTimeZoneId as bunParseTimeZoneId,
+  Temporal as BunTemporal,
+  todayFor as bunTodayFor,
+} from "./bun";
 import { Temporal } from "./index";
 
 const implementations = [

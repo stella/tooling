@@ -27,7 +27,9 @@ export type DateHelpers = {
 
 export const createDateHelpers = (temporal: TemporalApi): DateHelpers => {
   /** A real ISO calendar day, independent of the host timezone. */
-  const parsePlainDate = (value: string): TemporalNamespace.PlainDate | null => {
+  const parsePlainDate = (
+    value: string,
+  ): TemporalNamespace.PlainDate | null => {
     if (!isIsoDateString(value)) {
       return null;
     }
