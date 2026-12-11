@@ -67,15 +67,17 @@ describe("retryLoopbackRequest", () => {
     const clock = createTestClock();
     let calls = 0;
     const failure = new Error("500 Internal Server Error");
-    await expect(
-      retryLoopbackRequest(
-        async () => {
-          calls += 1;
-          return await Promise.reject(failure);
-        },
-        { attempts: 3, delayMs: 25, clock },
-      ),
-    ).rejects.toBe(failure);
+    const error = await retryLoopbackRequest(
+      async () => {
+        calls += 1;
+        return await Promise.reject(failure);
+      },
+      { attempts: 3, delayMs: 25, clock },
+    ).then(
+      () => undefined,
+      (caught: unknown) => caught,
+    );
+    expect(error).toBe(failure);
     expect(calls).toBe(1);
   });
 
