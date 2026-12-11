@@ -1,5 +1,11 @@
 # @stll/time
 
+## 0.5.0
+
+### Minor Changes
+
+- [#287](https://github.com/stella/tooling/pull/287) [`b3d4b31`](https://github.com/stella/tooling/commit/b3d4b31396647303c4a6e00f0a63ec5173554493) Thanks [@jan-kubica](https://github.com/jan-kubica)! - Add a `"bun"` export condition requiring Bun `>= 1.4.0` that exposes native `globalThis.Temporal` directly without bundling `temporal-polyfill`.
+
 ## 0.4.3
 
 ### Patch Changes

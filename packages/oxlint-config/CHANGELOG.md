@@ -1,5 +1,11 @@
 # @stll/oxlint-config
 
+## 5.0.0
+
+### Major Changes
+
+- [#290](https://github.com/stella/tooling/pull/290) [`143f5a3`](https://github.com/stella/tooling/commit/143f5a3b68af9a6cb301f8fd2305fcbaee58c311) Thanks [@jan-kubica](https://github.com/jan-kubica)! - Remove the unused `@stll/oxlint-config/declaration-only-dts` Vite helper (`declarationOnlyDts`) and its `vite-plugin-dts` / `unplugin-dts` dev dependencies.
+
 ## 4.2.0
 
 ### Minor Changes

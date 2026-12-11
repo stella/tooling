@@ -1,6 +1,6 @@
 {
   "name": "@stll/test-kit",
-  "version": "0.4.4",
+  "version": "0.4.5",
   "description": "Hermetic, deterministic test primitives for Bun: controlled time and randomness, local HTTP, isolated files, bounded waits, and a network guard.",
   "keywords": [
     "bun",
@@ -48,7 +48,7 @@
     "test": "bun test src"
   },
   "dependencies": {
-    "@stll/time": "0.4.3",
+    "@stll/time": "0.5.0",
     "better-result": "3.0.1"
   },
   "devDependencies": {
