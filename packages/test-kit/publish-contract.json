@@ -21,6 +21,10 @@
       "./forbid-network": {
         "types": "./dist/forbid-network.d.mts",
         "default": "./dist/forbid-network.mjs"
+      },
+      "./retry-loopback": {
+        "types": "./dist/retry-loopback.d.mts",
+        "default": "./dist/retry-loopback.mjs"
       }
     },
     "main": "dist/index.mjs",
