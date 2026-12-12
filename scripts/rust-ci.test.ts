@@ -123,6 +123,6 @@ test("the required-check workflows handle merge groups and use the reviewed veri
     contents: "read",
     checks: "write",
     issues: "write",
-    "pull-requests": "read",
+    "pull-requests": "write",
   });
 }, 15_000);
