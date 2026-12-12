@@ -13,7 +13,7 @@ import {
   resolveManifestContract,
 } from "./publish-contract";
 
-const supportedTsdownVersions = ["0.23.5", "0.23.7"];
+const supportedTsdownVersions = ["0.23.5", "0.23.7", "0.23.8"];
 const record = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 const tsdownDeclarationsOnly = (value: unknown) => {
