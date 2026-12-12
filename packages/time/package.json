@@ -49,11 +49,11 @@
   },
   "dependencies": {
     "better-result": "3.0.1",
-    "temporal-polyfill": "1.0.8"
+    "temporal-polyfill": "1.0.9"
   },
   "devDependencies": {
     "@stll/typescript-config": "workspace:*",
-    "fast-check": "4.10.2"
+    "fast-check": "4.11.0"
   },
   "engines": {
     "node": "^20.19.0 || >=22.12.0"

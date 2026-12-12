@@ -118,12 +118,12 @@
     "test": "bun test"
   },
   "dependencies": {
-    "@changesets/assemble-release-plan": "7.0.0",
-    "@changesets/config": "4.0.1",
-    "@changesets/read": "1.0.1",
+    "@changesets/assemble-release-plan": "7.1.0",
+    "@changesets/config": "4.1.0",
+    "@changesets/read": "1.1.0",
     "@manypkg/get-packages": "3.1.0",
     "acorn": "8.19.0",
-    "oxc-parser": "0.155.0",
+    "oxc-parser": "0.161.0",
     "picomatch": "4.0.7",
     "semver": "7.8.6",
     "smol-toml": "1.9.1",
@@ -136,7 +136,7 @@
     "@types/picomatch": "4.0.3",
     "@types/semver": "7.8.0",
     "oxlint": "1.93.0",
-    "vite": "8.3.7"
+    "vite": "8.4.1"
   },
   "peerDependencies": {
     "oxlint": ">=1.93.0 <2",
