@@ -1,5 +1,12 @@
 # @stll/test-kit
 
+## 0.6.1
+
+### Patch Changes
+
+- Updated dependencies [[`fddbcf0`](https://github.com/stella/tooling/commit/fddbcf01324eed9fe391cbd9b168e36f1401b486)]:
+  - @stll/time@0.5.1
+
 ## 0.6.0
 
 ### Minor Changes
