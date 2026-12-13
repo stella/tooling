@@ -119,7 +119,7 @@ Missing packages or jobs, private packages, absent setup-node selectors and
 floor mismatches fail configuration validation. `optOuts` is optional when
 only `engineFloors` is declared.
 
-The Rust stable pin is `1.100.0`. Floating channels and off-pin Rust references
+The Rust stable pin is `1.100.1`. Floating channels and off-pin Rust references
 fail the shared check. Cargo `rust-version` declarations remain minimum support
 versions and may be lower than the shared pin. Rust setup actions
 (`dtolnay/rust-toolchain` and `actions-rust-lang/setup-rust-toolchain`) require
