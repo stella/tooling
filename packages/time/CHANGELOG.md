@@ -1,5 +1,11 @@
 # @stll/time
 
+## 0.5.1
+
+### Patch Changes
+
+- [#291](https://github.com/stella/tooling/pull/291) [`fddbcf0`](https://github.com/stella/tooling/commit/fddbcf01324eed9fe391cbd9b168e36f1401b486) Thanks [@dependabot](https://github.com/apps/dependabot)! - Add reviewed tsdown 0.23.8 and Vite 8.4.1 build adapter support and refresh runtime dependencies.
+
 ## 0.5.0
 
 ### Minor Changes
