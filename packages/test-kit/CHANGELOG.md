@@ -1,5 +1,11 @@
 # @stll/test-kit
 
+## 0.7.0
+
+### Minor Changes
+
+- [#302](https://github.com/stella/tooling/pull/302) [`beb7e0b`](https://github.com/stella/tooling/commit/beb7e0b038cf2838bd6d921f85da07973e1e31a4) Thanks [@jan-kubica](https://github.com/jan-kubica)! - Add waitForWithBudget so a probe can cancel pending work and share the wait's remaining time.
+
 ## 0.6.1
 
 ### Patch Changes
