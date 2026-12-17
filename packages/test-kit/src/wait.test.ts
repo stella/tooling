@@ -164,15 +164,13 @@ describe("waitForWithBudget", () => {
 
   test("invalid timeouts fail before any probe runs", async () => {
     let calls = 0;
+    const probe = () => {
+      calls += 1;
+      return true;
+    };
     for (const timeoutMs of [-1, Number.NaN, Number.POSITIVE_INFINITY]) {
       const error = await rejectionOf(
-        waitForWithBudget(
-          () => {
-            calls += 1;
-            return true;
-          },
-          { timeoutMs, description: "a result" },
-        ),
+        waitForWithBudget(probe, { timeoutMs, description: "a result" }),
       );
       expect(String(error)).toContain("timeoutMs");
     }
@@ -181,11 +179,11 @@ describe("waitForWithBudget", () => {
 
   test("a successful wait releases its signal and timer", async () => {
     const clock = createTestClock();
-    const signal = await waitForWithBudget(({ signal }) => signal, {
+    const result = await waitForWithBudget(({ signal }) => signal, {
       clock,
       description: "a result",
     });
-    expect(signal.aborted).toBe(true);
+    expect(result.aborted).toBe(true);
     expect(clock.pendingSleepers()).toBe(0);
   });
 });
