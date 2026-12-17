@@ -10,6 +10,7 @@ import {
   waitFor,
   waitForAbort,
   waitForEvent,
+  waitForWithBudget,
   WaitTimeoutError,
 } from "./wait.ts";
 
@@ -101,6 +102,91 @@ describe("event waits", () => {
     controller.abort("lease lost");
     expect(await waiting).toBe("lease lost");
     expect(await waitForAbort(controller.signal, { clock })).toBe("lease lost");
+  });
+});
+
+describe("waitForWithBudget", () => {
+  test("a stalled probe shares the original deadline across attempts", async () => {
+    const clock = createTestClock();
+    const seen: number[] = [];
+    const signals: AbortSignal[] = [];
+    const waiting = waitForWithBudget(
+      async ({ signal, remainingMs }) => {
+        signals.push(signal);
+        seen.push(remainingMs());
+        if (signals.length > 1) {
+          await clock.sleep(1000, { signal });
+        }
+        return undefined;
+      },
+      {
+        clock,
+        description: "the browser reply",
+        timeoutMs: 100,
+        intervalMs: 25,
+      },
+    );
+    const rejected = rejectionOf(waiting);
+    await clock.advance(25);
+    clock.setTime(0);
+    await clock.advance(75);
+    expect(await rejected).toMatchObject({
+      name: "WaitTimeoutError",
+      description: "the browser reply",
+    });
+    expect(seen).toEqual([100, 75]);
+    expect(signals[0]).toBe(signals[1]);
+    expect(signals[0]?.aborted).toBe(true);
+    expect(signals[0]?.reason).toHaveProperty("name", "AbortError");
+    expect(clock.pendingSleepers()).toBe(0);
+  });
+
+  test("a failed probe releases its signal and preserves the error", async () => {
+    const clock = createTestClock();
+    const failure = new Error("failed probe");
+    const observed = deferred<AbortSignal>();
+    const error = await rejectionOf(
+      waitForWithBudget(
+        ({ signal }) => {
+          observed.resolve(signal);
+          throw failure;
+        },
+        { clock, description: "the probe" },
+      ),
+    );
+    expect(error).toBe(failure);
+    expect((await observed.promise).reason).toHaveProperty(
+      "name",
+      "AbortError",
+    );
+    expect(clock.pendingSleepers()).toBe(0);
+  });
+
+  test("invalid timeouts fail before any probe runs", async () => {
+    let calls = 0;
+    for (const timeoutMs of [-1, Number.NaN, Number.POSITIVE_INFINITY]) {
+      const error = await rejectionOf(
+        waitForWithBudget(
+          () => {
+            calls += 1;
+            return true;
+          },
+          { timeoutMs, description: "a result" },
+        ),
+      );
+      expect(String(error)).toContain("timeoutMs");
+    }
+    expect(calls).toBe(0);
+  });
+
+  test("a successful wait releases its signal and timer", async () => {
+    const clock = createTestClock();
+    const signal = await waitForWithBudget(({ signal }) => signal, {
+      clock,
+      description: "a result",
+    });
+    expect(signal.aborted).toBe(true);
+    expect(clock.pendingSleepers()).toBe(0);
   });
 });
 

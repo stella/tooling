@@ -66,7 +66,7 @@ const TIMED_OUT = Symbol("timed out");
 const SETTLED = Symbol("settled");
 
 const guard = async <T>(
-  awaited: Promise<T>,
+  awaited: Promise<T> | (() => Promise<T>),
   {
     description,
     timeoutMs = DEFAULT_WAIT_TIMEOUT_MS,
@@ -86,8 +86,9 @@ const guard = async <T>(
     },
   );
   try {
+    const pending = typeof awaited === "function" ? awaited() : awaited;
     const first = await Promise.race([
-      awaited.then((value) => ({ value })),
+      pending.then((value) => ({ value })),
       timer,
     ]);
     if (typeof first === "symbol") {
@@ -146,8 +147,19 @@ type WaitForOptions = HangGuard & {
  * row, a file appearing). Prefer `deferred`/`waitForEvent` when the code can
  * signal. A throwing probe fails the wait at once.
  */
-export const waitFor = async <T>(
+export const waitFor = <T>(
   probe: () => T | undefined | Promise<T | undefined>,
+  options: WaitForOptions,
+): Promise<T> => waitForWithBudget(() => probe(), options);
+
+/** Like waitFor, with one cancellation signal and deadline across all probes. */
+export const waitForWithBudget = async <T>(
+  probe: (budget: {
+    /** Aborted when the wait ends, including success or a probe error. */
+    signal: AbortSignal;
+    /** Time left on the guard's clock, including time spent in this probe. */
+    remainingMs: () => number;
+  }) => T | undefined | Promise<T | undefined>,
   {
     description,
     intervalMs = 10,
@@ -158,12 +170,20 @@ export const waitFor = async <T>(
   if (!Number.isFinite(intervalMs) || intervalMs <= 0) {
     panic("waitFor intervalMs must be a positive number");
   }
+  if (!Number.isFinite(timeoutMs) || timeoutMs < 0) {
+    panic("waitFor timeoutMs must be a finite, non-negative number");
+  }
   // The hang guard covers a probe that never settles too; once it fires, the
   // loop stops at its next step and a late probe failure is not reported twice.
   const stop = new AbortController();
+  const deadline = clock.monotonic() + timeoutMs;
+  const budget = {
+    signal: stop.signal,
+    remainingMs: () => Math.max(0, deadline - clock.monotonic()),
+  };
   const poll = async (): Promise<{ value: T } | typeof SETTLED> => {
     for (;;) {
-      const value = await probe();
+      const value = await probe(budget);
       if (stop.signal.aborted) {
         return SETTLED;
       }
@@ -173,7 +193,7 @@ export const waitFor = async <T>(
       const woke = await clock.sleep(intervalMs, { signal: stop.signal }).then(
         () => true,
         (error: unknown) => {
-          if (error !== SETTLED) {
+          if (!stop.signal.aborted) {
             throw error;
           }
           return false;
@@ -184,15 +204,16 @@ export const waitFor = async <T>(
       }
     }
   };
-  const polling = poll().then(
-    (outcome) => outcome,
-    (error: unknown) => {
-      if (stop.signal.aborted) {
-        return SETTLED;
-      }
-      throw error;
-    },
-  );
+  const polling = () =>
+    poll().then(
+      (outcome) => outcome,
+      (error: unknown) => {
+        if (stop.signal.aborted) {
+          return SETTLED;
+        }
+        throw error;
+      },
+    );
   try {
     const outcome = await guard(polling, { clock, description, timeoutMs });
     // SETTLED is only returned after `stop` aborts, which happens below.
@@ -200,6 +221,6 @@ export const waitFor = async <T>(
       ? panic("waitFor resolved after it stopped")
       : outcome.value;
   } finally {
-    stop.abort(SETTLED);
+    stop.abort();
   }
 };
