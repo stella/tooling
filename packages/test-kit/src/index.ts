@@ -27,6 +27,7 @@ export {
   waitFor,
   waitForAbort,
   waitForEvent,
+  waitForWithBudget,
 } from "./wait.ts";
 export {
   type Seed,

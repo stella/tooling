@@ -43,6 +43,10 @@ a suite raises that timeout) fails with "waiting for <description>", so a stuck 
 says what it was waiting for. The guard is never a statement about speed: do
 not shorten it to assert that something is fast. Assert work counts instead.
 
+Use `waitForWithBudget(({ signal, remainingMs }) => probe(signal, remainingMs()), options)`
+when a probe starts cancellable work. All attempts share the same signal. It
+aborts when the wait ends. The remaining time uses the guard's monotonic clock.
+
 ## Test timeouts
 
 A test's own timeout (`test(name, fn, ms)`, `{ timeout: ms }`, a hook's
