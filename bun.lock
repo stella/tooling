@@ -57,7 +57,7 @@
       "peerDependencies": {
         "oxlint": ">=1.93.0 <2",
         "oxlint-tsgolint": ">=7.0.2006 <8",
-        "vite": "8.3.5 || 8.3.7",
+        "vite": "8.3.5 || 8.3.7 || 8.4.1",
       },
       "optionalPeers": [
         "vite",
@@ -80,7 +80,7 @@
       "name": "@stll/test-kit",
       "version": "0.7.0",
       "dependencies": {
-        "@stll/time": "0.5.0",
+        "@stll/time": "0.5.1",
         "better-result": "3.0.1",
       },
       "devDependencies": {
@@ -112,6 +112,7 @@
       "version": "0.10.0",
     },
   },
+  "trustedDependencies": [],
   "overrides": {
     "js-yaml": "3.15.1",
   },

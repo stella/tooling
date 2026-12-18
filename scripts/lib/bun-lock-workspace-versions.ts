@@ -173,3 +173,118 @@ export const syncWorkspaceVersions = (
   }
   return { text, mismatches };
 };
+
+export type LockfileManifestDrift = {
+  /** Workspace directory (`""` for the root), or null for a root-level field. */
+  workspace: string | null;
+  field: string;
+  expected: unknown;
+  actual: unknown;
+};
+
+type LockfileManifestDriftOptions = {
+  /** The parsed bun.lock. */
+  lockfile: unknown;
+  /** package.json of each workspace directory, `""` for the root. */
+  manifests: ReadonlyMap<string, Readonly<Record<string, unknown>>>;
+};
+
+// Fields bun.lock copies from each workspace manifest. `bun install
+// --frozen-lockfile` does not compare them, so a release that rewrites a
+// workspace dependency spec or a peer range leaves the lockfile stale without
+// failing. Self-versions are owned by syncWorkspaceVersions.
+const MIRRORED_WORKSPACE_FIELDS = [
+  "name",
+  "bin",
+  "dependencies",
+  "devDependencies",
+  "optionalDependencies",
+  "peerDependencies",
+] as const;
+const MIRRORED_ROOT_FIELDS = [
+  "trustedDependencies",
+  "overrides",
+  "patchedDependencies",
+] as const;
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const optionalPeers = (manifest: Readonly<Record<string, unknown>>) => {
+  const meta = manifest["peerDependenciesMeta"];
+  if (!isRecord(meta)) return undefined;
+  const names = Object.entries(meta)
+    .filter(([, value]) => isRecord(value) && value["optional"] === true)
+    .map(([name]) => name);
+  return names.length === 0 ? undefined : names;
+};
+
+const isStringList = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((item) => typeof item === "string");
+
+// The form both sides are compared in. Name lists (optional peers, trusted
+// dependencies) are sets, so their order does not count. Bun leaves an empty
+// map out of bun.lock, so a manifest's `"dependencies": {}` matches a missing
+// field.
+const comparable = (value: unknown) => {
+  if (isStringList(value)) return value.toSorted();
+  if (isRecord(value) && Object.keys(value).length === 0) return undefined;
+  return value;
+};
+
+const differs = (actual: unknown, expected: unknown) =>
+  !Bun.deepEquals(comparable(actual), comparable(expected));
+
+/** Every manifest field bun.lock records but no longer matches. */
+export const lockfileManifestDrift = ({
+  lockfile,
+  manifests,
+}: LockfileManifestDriftOptions): LockfileManifestDrift[] => {
+  if (!isRecord(lockfile) || !isRecord(lockfile["workspaces"]))
+    throw new Error(
+      "Invalid bun.lock: root workspaces property must be an object",
+    );
+  const workspaces = lockfile["workspaces"];
+  const drift: LockfileManifestDrift[] = [];
+  for (const [workspace, manifest] of manifests) {
+    const entry = workspaces[workspace];
+    if (!isRecord(entry)) {
+      drift.push({
+        workspace,
+        field: "(entry)",
+        expected: "present",
+        actual: entry,
+      });
+      continue;
+    }
+    for (const field of MIRRORED_WORKSPACE_FIELDS)
+      if (differs(entry[field], manifest[field]))
+        drift.push({
+          workspace,
+          field,
+          expected: manifest[field],
+          actual: entry[field],
+        });
+    const expectedPeers = optionalPeers(manifest);
+    const actualPeers = entry["optionalPeers"];
+    if (differs(actualPeers, expectedPeers))
+      drift.push({
+        workspace,
+        field: "optionalPeers",
+        expected: expectedPeers,
+        actual: actualPeers,
+      });
+  }
+  const root = manifests.get("");
+  if (root === undefined)
+    throw new Error("Lockfile drift needs the root manifest");
+  for (const field of MIRRORED_ROOT_FIELDS)
+    if (differs(lockfile[field], root[field]))
+      drift.push({
+        workspace: null,
+        field,
+        expected: root[field],
+        actual: lockfile[field],
+      });
+  return drift;
+};
