@@ -58,6 +58,7 @@ import type { Plugin, Variable } from "@oxlint/plugins";
 import { definePlugin } from "./plugin.ts";
 import {
   type ConfiguredModule,
+  DEFAULT_EXPORT_NAME,
   includesModule,
   type JsonSchema,
   optionsRecord,
@@ -65,7 +66,13 @@ import {
   stringListSchema,
 } from "./rule-options.ts";
 import { isTestFile } from "./test-rule-utils.ts";
-import { aliasInitializer, trustedGlobalName } from "./trusted-names.ts";
+import {
+  aliasInitializer,
+  REFERENCE_ROOT,
+  resolveTrustedReferences,
+  trustedGlobalName,
+  type TrustedReference,
+} from "./trusted-names.ts";
 import {
   type AstNode,
   getPropertyName,
@@ -76,7 +83,6 @@ import {
   resolveVariable,
   type ScopeContext,
   stableInitializer,
-  staticStringValue,
   unwrapExpression,
 } from "./utils.ts";
 
@@ -119,269 +125,84 @@ type Lookup = {
 // --- Global paths ------------------------------------------------------------
 
 // Globals the rule follows, as the dotted path a reference reaches
-// (`globalThis.performance.now` is `performance.now`).
+// (`globalThis.performance.now` is `performance.now`). References come from
+// resolveTrustedReferences in trusted-names.ts.
 const GLOBAL_ROOTS = new Set([
   "Bun",
   "Date",
   "Math",
   "Promise",
   "Temporal",
-  "globalThis",
   "performance",
   "process",
   "setTimeout",
 ]);
-const GLOBAL_OBJECT_ALIASES = new Set(["globalThis", "self", "window"]);
 const GLOBAL_OBJECT = "globalThis";
-const PERF_HOOKS = "perf_hooks";
-const PERF_HOOKS_MODULES = new Set(["node:perf_hooks", PERF_HOOKS]);
+const PERF_HOOKS_MODULES = new Set(["node:perf_hooks", "perf_hooks"]);
 const PERFORMANCE = "performance";
 const TEMPORAL = "Temporal";
-const NAMESPACE_IMPORTS = new Set(["*", "default"]);
-
-type MemberPathOptions = { base: string; property: string };
-
-const memberPath = ({ base, property }: MemberPathOptions): string => {
-  if (base === GLOBAL_OBJECT) {
-    return GLOBAL_OBJECT_ALIASES.has(property) ? GLOBAL_OBJECT : property;
-  }
-  return base === PERF_HOOKS && property === PERFORMANCE
-    ? PERFORMANCE
-    : `${base}.${property}`;
-};
-
-// The global path an imported binding stands for: `Temporal` from a
-// configured module, and `performance` from `node:perf_hooks`.
-const importedPaths = (lookup: Lookup, node: unknown): string[] => {
-  const binding = resolveImportedExpressionForEnforcement(lookup.context, node);
-  if (binding === null) {
-    return [];
-  }
-  if (
-    binding.imported === TEMPORAL &&
-    includesModule(lookup.temporalModules, binding.source, lookup.importer)
-  ) {
-    return [TEMPORAL];
-  }
-  if (!PERF_HOOKS_MODULES.has(binding.source)) {
-    return [];
-  }
-  if (binding.imported === PERFORMANCE) {
-    return [PERFORMANCE];
-  }
-  return NAMESPACE_IMPORTS.has(binding.imported) ? [PERF_HOOKS] : [];
-};
-
-type BindingSource = { source: unknown; properties: string[] };
-// `properties` is the member path from the source to the binding, or null
-// when a computed key hides it; `fallbacks` are defaults on the way.
-type BindingPaths = { properties: string[] | null; fallbacks: BindingSource[] };
-
-// Where `binding`, an identifier node, sits in a declaration or assignment
-// pattern.
-const bindingPaths = (
-  binding: unknown,
-  pattern: unknown,
-): BindingPaths | null => {
-  if (!isAstNode(pattern)) {
-    return null;
-  }
-  if (pattern.type === "Identifier") {
-    return pattern === binding ? { properties: [], fallbacks: [] } : null;
-  }
-  if (pattern.type === "AssignmentPattern") {
-    const found = bindingPaths(binding, pattern.left);
-    if (found !== null && found.properties !== null) {
-      // A default supplies this subtree, so its path starts here.
-      found.fallbacks.push({
-        source: pattern.right,
-        properties: found.properties,
-      });
-    }
-    return found;
-  }
-  const withProperty = (
-    value: unknown,
-    property: string | null,
-  ): BindingPaths | null => {
-    const found = bindingPaths(binding, value);
-    if (found === null) {
-      return null;
-    }
-    return {
-      properties:
-        property === null || found.properties === null
-          ? null
-          : [property, ...found.properties],
-      fallbacks: found.fallbacks,
-    };
-  };
-  if (pattern.type === "ArrayPattern" && Array.isArray(pattern.elements)) {
-    for (const [index, element] of pattern.elements.entries()) {
-      const found = withProperty(element, String(index));
-      if (found !== null) {
-        return found;
-      }
-    }
-    return null;
-  }
-  if (pattern.type !== "ObjectPattern" || !Array.isArray(pattern.properties)) {
-    return null;
-  }
-  for (const property of pattern.properties) {
-    if (!isAstNode(property) || property.type !== "Property") {
-      continue;
-    }
-    const key =
-      property.computed === true
-        ? staticStringValue(property.key)
-        : getPropertyName(property.key);
-    const found = withProperty(property.value, key);
-    if (found !== null) {
-      return found;
-    }
-  }
-  return null;
-};
-
-// The pattern a write reference assigns through: the left side of its
-// assignment, or the identifier itself for an update.
-const assignmentPattern = (
-  identifier: AstNode,
-  writeExpr: unknown,
-): unknown => {
-  let child: unknown = identifier;
-  let parent: unknown = identifier.parent;
-  while (isAstNode(parent)) {
-    if (parent.type === "AssignmentExpression") {
-      return parent.left === child && parent.right === writeExpr
-        ? parent.left
-        : identifier;
-    }
-    child = parent;
-    parent = parent.parent;
-  }
-  return identifier;
-};
+const DATE = "Date";
 
 const INVOCATION = { call: "call", construct: "construct" } as const;
 type Invocation = (typeof INVOCATION)[keyof typeof INVOCATION];
 
-type PathsOptions = { seen: ReadonlySet<Variable>; invocation: Invocation };
-
-/**
- * The global paths `input` can evaluate to. A local is followed through its
- * declaration and every later write: a closure or a conditional assignment
- * can keep an earlier value when a later write replaces it.
- */
-const globalPaths = (
+// The global path a reference stands for: a global, `Temporal` from a
+// configured module, or `performance` from `node:perf_hooks` (named, or a
+// member of its default export).
+const globalPath = (
   lookup: Lookup,
-  input: unknown,
-  { seen, invocation }: PathsOptions,
-): string[] => {
-  const node = unwrapExpression(input);
-  if (node === null) {
-    return [];
-  }
-  const imported = importedPaths(lookup, node);
-  if (imported.length > 0) {
-    return imported;
-  }
-  if (node.type === "CallExpression") {
-    const callee = unwrapExpression(node.callee);
-    // `Date.bind(null, value)` constructs a stored date, not a clock read.
-    return callee?.type === "MemberExpression" &&
-      memberPropertyName(callee) === "bind"
-      ? globalPaths(lookup, callee.object, { seen, invocation }).filter(
-          (path) =>
-            invocation === INVOCATION.call ||
-            path !== "Date" ||
-            !Array.isArray(node.arguments) ||
-            node.arguments.length <= 1,
-        )
-      : [];
-  }
-  if (node.type === "MemberExpression") {
-    const property = memberPropertyName(node);
-    if (property === null) {
-      return [];
-    }
-    return globalPaths(lookup, node.object, { seen, invocation }).map((base) =>
-      memberPath({ base, property }),
-    );
-  }
-  if (!isIdentifierReference(node)) {
-    return [];
-  }
-  const global = trustedGlobalName(lookup.context, node);
-  if (global !== null) {
-    if (GLOBAL_OBJECT_ALIASES.has(global)) {
-      return [GLOBAL_OBJECT];
-    }
-    return GLOBAL_ROOTS.has(global) ? [global] : [];
-  }
-  const variable = resolveVariable(lookup.context, node);
-  if (variable === null || seen.has(variable)) {
-    return [];
-  }
-  const nextSeen = new Set(seen).add(variable);
-  const result: string[] = [];
-  type AppendOptions = { pattern: unknown; source: unknown; binding: unknown };
-  const append = ({ pattern, source, binding }: AppendOptions) => {
-    const found = bindingPaths(binding, pattern);
-    if (found === null) {
-      return;
-    }
-    const candidates = [...found.fallbacks];
-    if (found.properties !== null) {
-      candidates.push({ source, properties: found.properties });
-    }
-    for (const candidate of candidates) {
-      for (const base of globalPaths(lookup, candidate.source, {
-        seen: nextSeen,
-        invocation,
-      })) {
-        let resolved = base;
-        for (const property of candidate.properties) {
-          resolved = memberPath({ base: resolved, property });
-        }
-        result.push(resolved);
+  { root, path }: TrustedReference,
+): string[] | null => {
+  switch (root.type) {
+    case REFERENCE_ROOT.global: {
+      const [first] = path;
+      if (first === undefined) {
+        return [GLOBAL_OBJECT];
       }
+      return GLOBAL_ROOTS.has(first) ? [...path] : null;
     }
-  };
-  for (const definition of variable.defs) {
-    if (definition.node.type === "VariableDeclarator") {
-      append({
-        pattern: definition.node.id,
-        source: definition.node.init,
-        binding: definition.name,
-      });
-    }
+    case REFERENCE_ROOT.import:
+      if (
+        root.imported === TEMPORAL &&
+        includesModule(lookup.temporalModules, root.source, lookup.importer)
+      ) {
+        return [TEMPORAL, ...path];
+      }
+      if (!PERF_HOOKS_MODULES.has(root.source)) {
+        return null;
+      }
+      if (root.imported === PERFORMANCE) {
+        return [PERFORMANCE, ...path];
+      }
+      return root.imported === DEFAULT_EXPORT_NAME && path[0] === PERFORMANCE
+        ? [...path]
+        : null;
+    default:
+      root satisfies never;
+      throw new Error(`unknown reference root ${String(root)}`);
   }
-  for (const reference of variable.references) {
-    if (
-      reference.isWrite() &&
-      !reference.init &&
-      isAstNode(reference.identifier)
-    ) {
-      append({
-        pattern: assignmentPattern(reference.identifier, reference.writeExpr),
-        source: reference.writeExpr,
-        binding: reference.identifier,
-      });
-    }
-  }
-  return result;
 };
 
 // Global paths a callee can invoke, seen through `.call` and `.apply`.
+// `Date.bind(null, value)` constructs a stored date, not a clock read.
 const callablePaths = (
   lookup: Lookup,
   input: unknown,
   invocation: Invocation = INVOCATION.call,
 ): string[] =>
-  globalPaths(lookup, input, { seen: new Set(), invocation }).map((path) =>
-    path.replace(/\.(?:call|apply)$/u, ""),
+  resolveTrustedReferences(lookup.context, input).references.flatMap(
+    (reference) => {
+      const path = globalPath(lookup, reference)?.join(".");
+      if (
+        path === undefined ||
+        (invocation === INVOCATION.construct &&
+          path === DATE &&
+          reference.boundArguments > 0)
+      ) {
+        return [];
+      }
+      return [path.replace(/\.(?:call|apply)$/u, "")];
+    },
   );
 
 // --- Local values ------------------------------------------------------------

@@ -239,6 +239,12 @@ const matcherArguments = () => {
   expect(limit).toBeGreaterThan(500);
 };
 
+const nodeGlobalObject = () => {
+  const started = global.Date.now();
+  // oxlint-disable-next-line no-wall-clock-bound/no-wall-clock-bound -- fixture
+  expect(global.Date.now() - started).toBeLessThan(100);
+};
+
 const clockAliases = () => {
   // oxlint-disable-next-line typescript/unbound-method -- fixture: a destructured clock reader
   const { now: read } = globalThis.performance;
@@ -334,6 +340,7 @@ void otherClocks;
 void nonReferenceIdentifierCollisions;
 void races;
 void matcherArguments;
+void nodeGlobalObject;
 void clockAliases;
 void booleanComparisons;
 void storedDates;

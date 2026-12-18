@@ -25,6 +25,9 @@ bt.vi["clearAllTimers"]();
 
 const { useRealTimers } = jest;
 const dropAll = vi.clearAllTimers;
+const dropBound = vi.useRealTimers.bind(vi);
+// oxlint-disable-next-line no-dropped-fake-timers/no-dropped-fake-timers
+dropBound();
 // oxlint-disable-next-line no-dropped-fake-timers/no-dropped-fake-timers
 useRealTimers();
 // oxlint-disable-next-line no-dropped-fake-timers/no-dropped-fake-timers
