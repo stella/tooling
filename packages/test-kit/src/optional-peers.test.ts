@@ -1,27 +1,30 @@
 import { describe, expect, test } from "bun:test";
-import { cp, mkdir, symlink } from "node:fs/promises";
+import { cp, mkdir, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { createTestTmpDir } from "./tmp.ts";
 
-// drizzle-orm is an optional peer used only by `@stll/test-kit/db`. This
-// installs the built package next to its runtime dependencies, without
-// drizzle-orm, and imports each entry the way a consumer would.
+// drizzle-orm (for `@stll/test-kit/db`), happy-dom and react-dom (for
+// `@stll/test-kit/dom`) are optional peers. This installs the built package
+// next to its runtime dependencies, without them, and imports each entry the
+// way a consumer would.
 const packageRoot = path.resolve(import.meta.dir, "..");
 const resolveFrom = (specifier: string, from: string): string =>
   path.dirname(Bun.resolveSync(`${specifier}/package.json`, from));
 
-const importEntries = (cwd: string, entries: readonly string[]) =>
+const runModule = (cwd: string, source: string) =>
   Bun.spawnSync({
-    cmd: [
-      process.execPath,
-      "-e",
-      `for (const entry of ${JSON.stringify(entries)}) await import(entry);`,
-    ],
+    cmd: [process.execPath, "-e", source],
     cwd,
     stderr: "pipe",
     stdout: "pipe",
   });
+
+const importEntries = (cwd: string, entries: readonly string[]) =>
+  runModule(
+    cwd,
+    `for (const entry of ${JSON.stringify(entries)}) await import(entry);`,
+  );
 
 // Builds from the current sources first, so the check never reads a missing
 // or stale `dist`.
@@ -35,8 +38,8 @@ const build = (directory: string) => {
   expect(result.exitCode).toBe(0);
 };
 
-describe("optional drizzle-orm peer", () => {
-  test("core entries load without drizzle-orm; only /db needs it", async () => {
+describe("optional peers", () => {
+  test("entries load without optional peers; /db and /dom name the peer they need", async () => {
     build(resolveFrom("@stll/time", packageRoot));
     build(packageRoot);
     await using consumer = await createTestTmpDir("kit-consumer");
@@ -78,13 +81,59 @@ describe("optional drizzle-orm peer", () => {
 
     const core = importEntries(consumer.path, [
       "@stll/test-kit",
+      "@stll/test-kit/budget",
+      "@stll/test-kit/env-write-guard",
       "@stll/test-kit/forbid-network",
+      "@stll/test-kit/retry-loopback",
+      "@stll/test-kit/test-state",
     ]);
     expect(core.stderr.toString()).toBe("");
     expect(core.exitCode).toBe(0);
 
+    // Preload entries register test hooks, so they load inside `bun test`.
+    for (const entry of [
+      "@stll/test-kit/preload",
+      "@stll/test-kit/preload-report",
+      "@stll/test-kit/watchdog",
+    ]) {
+      const file = consumer.join("preload-entry.test.ts");
+      await writeFile(
+        file,
+        `import "${entry}";\nimport { test } from "bun:test";\ntest("loads", () => {});\n`,
+      );
+      const loaded = Bun.spawnSync({
+        cmd: [process.execPath, "test", file],
+        cwd: consumer.path,
+        stderr: "pipe",
+        stdout: "pipe",
+      });
+      expect({ entry, exitCode: loaded.exitCode }).toEqual({
+        entry,
+        exitCode: 0,
+      });
+    }
+
     const db = importEntries(consumer.path, ["@stll/test-kit/db"]);
     expect(db.exitCode).not.toBe(0);
     expect(db.stderr.toString()).toContain("drizzle-orm");
+
+    // `/dom` loads without either peer; each function names the one it needs.
+    const dom = runModule(
+      consumer.path,
+      `const { drainReactScheduler, unregisterDomEnvironment } = await import("@stll/test-kit/dom");
+for (const run of [drainReactScheduler, unregisterDomEnvironment]) {
+  const outcome = await run().then(() => "resolved", (error) => error.message);
+  console.log(outcome);
+}`,
+    );
+    expect(dom.stderr.toString()).toBe("");
+    expect(dom.exitCode).toBe(0);
+    expect(dom.stdout.toString()).toBe(
+      [
+        "@stll/test-kit/dom needs react-dom: add it to the project's dependencies",
+        "@stll/test-kit/dom needs @happy-dom/global-registrator: add it to the project's dependencies",
+        "",
+      ].join("\n"),
+    );
   }, 60_000);
 });

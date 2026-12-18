@@ -1,7 +1,9 @@
 {
   "engines": {},
   "peerDependencies": {
-    "drizzle-orm": ">=1.0.0-rc.4 <2"
+    "@happy-dom/global-registrator": "^21.0.0",
+    "drizzle-orm": ">=1.0.0-rc.4 <2",
+    "react-dom": "^19.0.0"
   },
   "target": {
     "type": "javascript",
@@ -21,6 +23,10 @@
       "./db": {
         "types": "./dist/db-clock.d.mts",
         "default": "./dist/db-clock.mjs"
+      },
+      "./dom": {
+        "types": "./dist/dom.d.mts",
+        "default": "./dist/dom.mjs"
       },
       "./env-write-guard": {
         "types": "./dist/env-write-guard.d.mts",
