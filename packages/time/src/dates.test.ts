@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 
 import {
   addDays,
@@ -6,25 +6,15 @@ import {
   parseIsoDateLocal,
   parsePlainDate,
 } from "./dates";
+import { restoreTimeZoneAfterEachTest, zoneInEffect } from "./timezone-support";
 
 // Date's local-time methods read `process.env.TZ` on every call in Bun (and
 // Node), so flipping it around a test reproduces the exact footgun in a
 // deterministic CI environment instead of depending on the runner's host TZ.
-//
-// Always REASSIGN, never `delete process.env["TZ"]`: deleting the key mid
-// process poisons Bun's cached local-time resolver for the rest of the
-// process (every later Date falls back to UTC, even after a fresh
-// assignment) — reassigning to `""` restores the same "no override"
-// behavior without tripping that cache bug.
-let originalTz: string | undefined;
+const FILE_START_ZONE = zoneInEffect();
+const FILE_START_TZ = process.env.TZ ?? FILE_START_ZONE;
 
-beforeEach(() => {
-  originalTz = process.env.TZ;
-});
-
-afterEach(() => {
-  process.env.TZ = originalTz ?? "";
-});
+restoreTimeZoneAfterEachTest();
 
 describe("isIsoDateString", () => {
   test("accepts YYYY-MM-DD", () => {
@@ -179,5 +169,17 @@ describe("addDays", () => {
       2024, 2, 1,
     ]);
     expect(start.getDate()).toBe(28);
+  });
+});
+
+describe("the time zone between tests", () => {
+  test("a test changes the zone", () => {
+    process.env.TZ = "Pacific/Auckland";
+    expect(zoneInEffect()).toBe("Pacific/Auckland");
+  });
+
+  test("the next test starts in the zone the file started in", () => {
+    expect(process.env.TZ).toBe(FILE_START_TZ);
+    expect(zoneInEffect()).toBe(FILE_START_ZONE);
   });
 });

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import fc from "fast-check";
 
 import {
@@ -8,14 +8,9 @@ import {
   parsePlainDate,
 } from "./dates";
 import { propertyParameters } from "./property-support";
+import { restoreTimeZoneAfterEachTest } from "./timezone-support";
 
-let originalTz: string | undefined;
-beforeEach(() => {
-  originalTz = process.env.TZ;
-});
-afterEach(() => {
-  process.env.TZ = originalTz ?? "";
-});
+restoreTimeZoneAfterEachTest();
 
 const dateParts = fc.record({
   year: fc.oneof(
