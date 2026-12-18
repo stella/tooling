@@ -6,8 +6,12 @@ export default defineConfig({
     "src/index.ts",
     "src/budget.ts",
     "src/db-clock.ts",
+    "src/env-write-guard.ts",
     "src/forbid-network.ts",
+    "src/preload.ts",
+    "src/preload-report.ts",
     "src/retry-loopback.ts",
+    "src/test-state.ts",
     "src/watchdog.ts",
     // watchdog.ts loads it by URL, so it stays its own file.
     "src/watchdog-worker.ts",

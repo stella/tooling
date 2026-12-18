@@ -37,7 +37,9 @@ export {
 } from "./random.ts";
 export {
   type FakeTimers,
+  // oxlint-disable-next-line typescript/no-deprecated -- still public until a release removes it
   createFakeTimers,
+  // oxlint-disable-next-line typescript/no-deprecated -- still public until a release removes it
   withFakeTimers,
 } from "./fake-timers.ts";
 export {
@@ -56,3 +58,10 @@ export {
   EVENT_LOOP_BLOCKED_MARKER,
   TEST_EVENT_LOOP_BLOCK_LIMIT_ENV,
 } from "./watchdog-policy.ts";
+export { restoreRealTimers, useFakeTimers } from "./fake-timers.ts";
+export {
+  installStateLeakCheck,
+  type StateLeakMode,
+  TEST_STATE_LEAK_MARKER,
+  TestStateLeakError,
+} from "./state-leaks.ts";
