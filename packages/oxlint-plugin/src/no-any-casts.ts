@@ -6,9 +6,11 @@
 // bypasses brand checks, discriminated-union narrowing, and every
 // other safety the type system provides.
 
-import { eslintCompatPlugin, type Plugin } from "@oxlint/plugins";
+import { type Plugin } from "@oxlint/plugins";
 
-const plugin: Plugin = eslintCompatPlugin({
+import { definePlugin } from "./plugin.ts";
+
+const plugin: Plugin = definePlugin({
   meta: { name: "no-any-casts" },
   rules: {
     "no-any-casts": {

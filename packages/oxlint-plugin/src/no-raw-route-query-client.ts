@@ -1,5 +1,6 @@
-import { eslintCompatPlugin, type Plugin, type Ranged } from "@oxlint/plugins";
+import { type Plugin, type Ranged } from "@oxlint/plugins";
 
+import { definePlugin } from "./plugin.ts";
 import { getImportedName, getPropertyName, isIdentifier } from "./utils.ts";
 
 const RAW_QUERY_CLIENT_METHODS = new Map([
@@ -112,7 +113,7 @@ const getQuerySubscriptionHookName = (
     : null;
 };
 
-const plugin: Plugin = eslintCompatPlugin({
+const plugin: Plugin = definePlugin({
   meta: { name: "no-raw-route-query-client" },
   rules: {
     "no-raw-route-query-client": {

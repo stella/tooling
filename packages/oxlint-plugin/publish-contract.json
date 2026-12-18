@@ -177,6 +177,17 @@
           "default": "./dist/no-object-shape-mutation.cjs"
         },
         "default": "./dist/no-object-shape-mutation.mjs"
+      },
+      "./no-vacuous-throw-assertion": {
+        "import": {
+          "types": "./dist/no-vacuous-throw-assertion.d.mts",
+          "default": "./dist/no-vacuous-throw-assertion.mjs"
+        },
+        "require": {
+          "types": "./dist/no-vacuous-throw-assertion.d.cts",
+          "default": "./dist/no-vacuous-throw-assertion.cjs"
+        },
+        "default": "./dist/no-vacuous-throw-assertion.mjs"
       }
     },
     "main": "dist/index.mjs",

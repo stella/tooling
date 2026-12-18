@@ -41,7 +41,25 @@ export default library({
         ...unsafeAnyOff,
         "typescript/strict-boolean-expressions": "off",
         "typescript/no-unnecessary-condition": "off",
+        // definePlugin applies the changed-lines scope to every rule; a plugin
+        // built directly would ignore settings.stll.changedLines.
+        "no-restricted-imports": [
+          "error",
+          {
+            paths: [
+              {
+                name: "@oxlint/plugins",
+                importNames: ["eslintCompatPlugin"],
+                message: "Define plugins with definePlugin from ./plugin.ts.",
+              },
+            ],
+          },
+        ],
       },
+    },
+    {
+      files: ["packages/oxlint-plugin/src/plugin.ts"],
+      rules: { "no-restricted-imports": "off" },
     },
     {
       files: ["packages/oxlint-plugin/fixtures/**/*.{ts,tsx}"],
@@ -76,6 +94,26 @@ export default library({
         "no-unsafe-inner-html/no-unsafe-inner-html": [
           "error",
           { sanitizerPolicy: "provenance" },
+        ],
+      },
+    },
+    {
+      files: [
+        "packages/oxlint-plugin/fixtures/__tests__/no-disabled-tests-strict.fixture.ts",
+      ],
+      rules: {
+        "bun-test-hygiene/no-disabled-tests": ["error", { strict: true }],
+      },
+    },
+    {
+      files: [
+        "packages/oxlint-plugin/fixtures/__tests__/no-disabled-tests-env-gate.fixture.ts",
+        "packages/oxlint-plugin/fixtures/__tests__/no-disabled-tests-env-gate-imported-process.fixture.ts",
+      ],
+      rules: {
+        "bun-test-hygiene/no-disabled-tests": [
+          "error",
+          { strict: { envGates: ["FIXTURE_RUN_DATABASE_TESTS"] } },
         ],
       },
     },

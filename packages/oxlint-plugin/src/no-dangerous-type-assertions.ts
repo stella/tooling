@@ -9,9 +9,11 @@
 // Allows `as any` / `as unknown` (those have dedicated rules / are
 // often used as the first step of an explicit launder).
 
-import { eslintCompatPlugin, type Plugin } from "@oxlint/plugins";
+import { type Plugin } from "@oxlint/plugins";
 
-const plugin: Plugin = eslintCompatPlugin({
+import { definePlugin } from "./plugin.ts";
+
+const plugin: Plugin = definePlugin({
   meta: { name: "no-dangerous-type-assertions" },
   rules: {
     "no-dangerous-type-assertions": {

@@ -16,23 +16,36 @@ export const requireLoaderPrefetchPluginSpecifier =
   "@stll/oxlint-plugin/require-loader-prefetch";
 export const bunTestHygienePluginSpecifier =
   "@stll/oxlint-plugin/bun-test-hygiene";
+export const noVacuousThrowAssertionPluginSpecifier =
+  "@stll/oxlint-plugin/no-vacuous-throw-assertion";
 
 export const bunTestHygienePluginSpecifiers: string[] = [
   bunTestHygienePluginSpecifier,
+  noVacuousThrowAssertionPluginSpecifier,
 ] satisfies JsPlugins;
 
 export const bunTestHygieneRules: {
   "bun-test-hygiene/no-disabled-tests": "error";
   "bun-test-hygiene/no-focused-tests": "error";
   "bun-test-hygiene/no-forced-database-drop": "error";
+  "bun-test-hygiene/no-global-testing-library-screen": "error";
   "bun-test-hygiene/no-identical-title": "error";
   "bun-test-hygiene/no-promise-matchers": "error";
+  "bun-test-hygiene/no-wait-for-under-fake-timers": "error";
+  "bun-test-hygiene/require-fetch-after-all": "error";
+  "bun-test-hygiene/require-module-mock-reset": "error";
+  "no-vacuous-throw-assertion/no-vacuous-throw-assertion": "error";
 } = {
   "bun-test-hygiene/no-disabled-tests": "error",
   "bun-test-hygiene/no-focused-tests": "error",
   "bun-test-hygiene/no-forced-database-drop": "error",
+  "bun-test-hygiene/no-global-testing-library-screen": "error",
   "bun-test-hygiene/no-identical-title": "error",
   "bun-test-hygiene/no-promise-matchers": "error",
+  "bun-test-hygiene/no-wait-for-under-fake-timers": "error",
+  "bun-test-hygiene/require-fetch-after-all": "error",
+  "bun-test-hygiene/require-module-mock-reset": "error",
+  "no-vacuous-throw-assertion/no-vacuous-throw-assertion": "error",
 } satisfies Rules;
 
 export const portableSafetyPluginSpecifiers: string[] = [

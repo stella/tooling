@@ -49,10 +49,11 @@
 // bounded/cheap scan this rule relies on; do not write that literal pattern
 // in prose comments inside `-components`/`-hooks`/`-queries` files.
 
-import { eslintCompatPlugin, type Plugin, type Ranged } from "@oxlint/plugins";
+import { type Plugin, type Ranged } from "@oxlint/plugins";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
+import { definePlugin } from "./plugin.ts";
 import {
   filenameForContext,
   getPropertyName,
@@ -179,7 +180,7 @@ const suspenseFactoriesInSource = (sourceText: string): Set<string> => {
   return factories;
 };
 
-const plugin: Plugin = eslintCompatPlugin({
+const plugin: Plugin = definePlugin({
   meta: { name: "require-loader-prefetch" },
   rules: {
     "require-loader-prefetch": {

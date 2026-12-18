@@ -259,7 +259,7 @@ export type ScopeContext = {
   sourceCode: { getScope: (node: ESTree.Node) => Scope };
 };
 
-const resolveVariable = (
+export const resolveVariable = (
   context: ScopeContext,
   identifier: ESTree.IdentifierReference,
 ): Variable | null => {
@@ -278,6 +278,22 @@ const isSingleAssignment = (variable: Variable): boolean =>
   variable.references.every(
     (reference) => !reference.isWrite() || reference.init,
   );
+
+// The initializer of a variable declared exactly once and never reassigned.
+export const stableInitializer = (variable: Variable): AstNode | null => {
+  const definition = variable.defs.at(0);
+  if (
+    variable.defs.length !== 1 ||
+    definition?.type !== "Variable" ||
+    !isAstNode(definition.node) ||
+    definition.node.type !== "VariableDeclarator" ||
+    !isIdentifier(definition.node.id) ||
+    !isSingleAssignment(variable)
+  ) {
+    return null;
+  }
+  return isAstNode(definition.node.init) ? definition.node.init : null;
+};
 
 type ImportedBinding = { source: string; imported: string };
 const NAMESPACE_IMPORT = "*";
