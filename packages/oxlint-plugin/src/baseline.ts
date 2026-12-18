@@ -45,8 +45,11 @@ const RULE_ID = /^[^/\s]+\/[^/\s]+$/u;
 const baselineError = (source: string, detail: string, cause?: unknown) =>
   new Error(`Lint baseline ${source} ${detail}`, { cause });
 
+// A leading "-" would read as an option where the path reaches a command
+// line (oxlint's file list, git).
 const isRepositoryPath = (file: string) =>
   file !== "" &&
+  !file.startsWith("-") &&
   !path.isAbsolute(file) &&
   !file.includes("\\") &&
   file.split("/").every((part) => part !== "" && part !== "." && part !== "..");
@@ -62,7 +65,7 @@ export const readBaselineSetting = (settings: unknown): string | undefined => {
     !isRepositoryPath(baseline.file)
   )
     throw new Error(
-      'settings.stll.baseline must be { file: "<repository-relative path>" }',
+      'settings.stll.baseline must be { file: "<repository-relative path>" }, not starting with "-"',
     );
   return baseline.file;
 };
@@ -83,7 +86,10 @@ const parseRow = (source: string, value: unknown, index: number) => {
   if (typeof rule !== "string" || !RULE_ID.test(rule))
     throw baselineError(source, `${where} needs a "<plugin>/<rule>" rule id`);
   if (typeof file !== "string" || !isRepositoryPath(file))
-    throw baselineError(source, `${where} needs a repository-relative file`);
+    throw baselineError(
+      source,
+      `${where} needs a repository-relative file, not starting with "-"`,
+    );
   if (typeof count !== "number" || !Number.isInteger(count) || count < 1)
     throw baselineError(source, `${where} needs a positive integer count`);
   if (typeof reason !== "string" || reason.trim() === "")
@@ -180,7 +186,7 @@ type CheckPluginRowsOptions = {
   source: string;
   pluginName: string;
   ruleNames: ReadonlySet<string>;
-  settings: unknown;
+  changedLines: ReturnType<typeof readChangedLinesSettings>;
 };
 
 // Each rule adopts through one mechanism: a baselined rule on changed-lines
@@ -190,9 +196,8 @@ const checkPluginRows = ({
   source,
   pluginName,
   ruleNames,
-  settings,
+  changedLines,
 }: CheckPluginRowsOptions): void => {
-  const changedLines = readChangedLinesSettings(settings);
   for (const rule of baseline.keys()) {
     const [plugin = "", name = ""] = rule.split("/");
     if (plugin !== pluginName) continue;
@@ -244,9 +249,18 @@ export const baselineTally = ({
   if (source === undefined) return null;
   const root = repositoryRoot(cwd);
   const baseline = cachedBaseline(root, source);
-  const checked = `${path.join(root, source)}\0${pluginName}`;
+  // Nested configs and overrides give files their own settings, so the
+  // check is memoized per effective changed-lines scope, not per plugin.
+  const changedLines = readChangedLinesSettings(settings);
+  const checked = [
+    path.join(root, source),
+    pluginName,
+    ...[...(changedLines?.rules ?? [])].toSorted((left, right) =>
+      left.localeCompare(right),
+    ),
+  ].join("\0");
   if (!checkedPlugins.has(checked)) {
-    checkPluginRows({ baseline, source, pluginName, ruleNames, settings });
+    checkPluginRows({ baseline, source, pluginName, ruleNames, changedLines });
     checkedPlugins.add(checked);
   }
   const file = path.relative(root, filename).replaceAll(path.sep, "/");

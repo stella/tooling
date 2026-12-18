@@ -103,6 +103,7 @@ describe("readChangedLinesSettings", () => {
       {},
       { rules: [] },
       { rules: ["a/b"], base: "" },
+      { rules: ["a/b"], base: "--all" },
       { rules: ["a/b"], alwaysEnforce: "fixtures/" },
       { rules: ["a/b"], expiresAt: "2027-01-01" },
     ])

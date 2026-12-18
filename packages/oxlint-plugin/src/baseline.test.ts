@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -174,6 +174,7 @@ describe("settings.stll.baseline under oxlint", () => {
       baselineSettings,
       (lint) => {
         const result = lint();
+        expect(result.status).toBe(1);
         expect(result.lines.toSorted((a, b) => a - b)).toEqual([2, 4]);
         expect(result.output).toContain("a.test.ts");
         expect(result.output).toContain("b.test.ts");
@@ -195,6 +196,7 @@ describe("settings.stll.baseline under oxlint", () => {
       baselineSettings,
       (lint) => {
         const result = lint();
+        expect(result.status).toBe(1);
         expect(result.lines).toEqual([1, 1]);
         expect(result.output).toContain(
           `baseline.json lets this file keep 2 ${FOCUS_RULE} hit(s), but 1 remain: lower its count to 1.`,
@@ -224,11 +226,80 @@ describe("settings.stll.baseline under oxlint", () => {
       baselineSettings,
       (lint) => {
         const result = lint();
+        expect(result.status).toBe(1);
         expect(result.lines).toEqual([1]);
         expect(result.output).toContain("stale.test.ts");
         expect(result.output).toContain("lower its count to 1");
       },
     );
+  });
+
+  test("a nested config that scopes a baselined rule to changed lines fails", () => {
+    const root = mkdtempSync(path.join(tmpdir(), "baseline-nested-"));
+    const env = {
+      ...process.env,
+      GIT_CONFIG_GLOBAL: "/dev/null",
+      GIT_CONFIG_NOSYSTEM: "1",
+      GIT_AUTHOR_NAME: "test",
+      GIT_AUTHOR_EMAIL: "test@example.invalid",
+      GIT_COMMITTER_NAME: "test",
+      GIT_COMMITTER_EMAIL: "test@example.invalid",
+    };
+    const git = (...args: string[]) =>
+      expect(spawnSync("git", args, { cwd: root, env }).status).toBe(0);
+    const config = (stll: unknown) =>
+      JSON.stringify({
+        jsPlugins: [path.join(import.meta.dir, "bun-test-hygiene.ts")],
+        rules: { [FOCUS_RULE]: "error" },
+        settings: { stll },
+      });
+    try {
+      git("init", "-q", "-b", "main");
+      mkdirSync(path.join(root, "sub"));
+      writeFileSync(
+        path.join(root, ".oxlintrc.json"),
+        config(baselineSettings.stll),
+      );
+      writeFileSync(
+        path.join(root, "sub/.oxlintrc.json"),
+        config({
+          ...baselineSettings.stll,
+          changedLines: { rules: [FOCUS_RULE], base: "main" },
+        }),
+      );
+      writeFileSync(
+        path.join(root, "a.test.ts"),
+        `${header}test("a", () => {});\n`,
+      );
+      writeFileSync(path.join(root, "sub/b.test.ts"), focused(1));
+      writeFileSync(
+        path.join(root, "baseline.json"),
+        JSON.stringify([row(FOCUS_RULE, "sub/b.test.ts", 1)]),
+      );
+      git("add", ".");
+      git("commit", "-q", "-m", "base");
+      // A new hit on a changed line, next to the one the row keeps.
+      writeFileSync(path.join(root, "sub/b.test.ts"), focused(2));
+      // `a.test.ts` first reads the baseline under the root config alone.
+      const result = spawnSync(
+        process.execPath,
+        [
+          "--bun",
+          path.join(repositoryRoot, "node_modules/.bin/oxlint"),
+          "--format",
+          "json",
+          "a.test.ts",
+          "sub/b.test.ts",
+        ],
+        { cwd: root, encoding: "utf8" },
+      );
+      expect(result.status).toBe(1);
+      expect(result.stdout).toContain(
+        "which settings.stll.changedLines also scopes: keep one",
+      );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   test("a missing, malformed or conflicting baseline fails the run", () => {

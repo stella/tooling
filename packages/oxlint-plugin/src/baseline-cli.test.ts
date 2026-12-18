@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import {
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -44,6 +45,10 @@ const row = (rule: string, file: string, count: number, reason = REASON) => ({
 type Config = {
   rules?: Record<string, string>;
   overrides?: { files: string[]; rules: Record<string, string> }[];
+  /** The baseline path the config names. */
+  baselineFile?: string;
+  /** `.oxlintrc.json`, or a module default export in `oxlint.config.ts`. */
+  format?: "json" | "module";
 };
 
 const focused = 'import { test } from "bun:test";\ntest.only("a", () => {});\n';
@@ -51,7 +56,7 @@ const focused = 'import { test } from "bun:test";\ntest.only("a", () => {});\n';
 type Repository = {
   root: string;
   write: (file: string, text: string) => void;
-  baseline: (rows: Row[]) => void;
+  baseline: (rows: Row[], file?: string) => void;
   config: (config: Config) => void;
   commit: () => void;
   check: (...flags: string[]) => { status: number | null; output: string };
@@ -73,17 +78,25 @@ const withRepository = (run: (repository: Repository) => void) => {
     run({
       root,
       write,
-      baseline: (rows) => write("baseline.json", JSON.stringify(rows)),
-      config: ({ rules = { [FOCUS_RULE]: "error" }, overrides = [] }) =>
-        write(
-          ".oxlintrc.json",
-          JSON.stringify({
-            jsPlugins: [path.join(import.meta.dir, "bun-test-hygiene.ts")],
-            rules,
-            overrides,
-            settings: { stll: { baseline: { file: "baseline.json" } } },
-          }),
-        ),
+      baseline: (rows, file = "baseline.json") =>
+        write(file, JSON.stringify(rows)),
+      config: ({
+        rules = { [FOCUS_RULE]: "error" },
+        overrides = [],
+        baselineFile = "baseline.json",
+        format = "json",
+      }) => {
+        const config = JSON.stringify({
+          jsPlugins: [path.join(import.meta.dir, "bun-test-hygiene.ts")],
+          rules,
+          overrides,
+          settings: { stll: { baseline: { file: baselineFile } } },
+        });
+        rmSync(path.join(root, ".oxlintrc.json"), { force: true });
+        rmSync(path.join(root, "oxlint.config.ts"), { force: true });
+        if (format === "json") write(".oxlintrc.json", config);
+        else write("oxlint.config.ts", `export default ${config};\n`);
+      },
       commit: () => {
         git(root, "add", ".");
         git(root, "commit", "-q", "-m", "change");
@@ -160,11 +173,91 @@ describe("stll-lint-baseline check", () => {
     });
   });
 
-  test("a baseline added in this diff counts every row as new", () => {
+  test("a reason changed only in whitespace is unchanged", () => {
+    withBase(({ check, baseline }) => {
+      baseline([
+        row(FOCUS_RULE, "a.test.ts", 2, `  ${REASON.replaceAll(" ", "\n  ")} `),
+      ]);
+      const result = check("--allow-increase");
+      expect(result.status).toBe(1);
+      expect(result.output).toContain("with an unchanged reason");
+    });
+  });
+
+  for (const format of ["json", "module"] as const)
+    test(`a moved baseline keeps its rows from the merge base (${format} config)`, () => {
+      withRepository(({ root, check, config, baseline, write, commit }) => {
+        write("a.test.ts", focused);
+        config({ format });
+        baseline([row(FOCUS_RULE, "a.test.ts", 1)]);
+        commit();
+        git(root, "branch", "base");
+        rmSync(path.join(root, "baseline.json"));
+        mkdirSync(path.join(root, "lint"));
+        config({ format, baselineFile: "lint/baseline.json" });
+        baseline([row(FOCUS_RULE, "a.test.ts", 1)], "lint/baseline.json");
+        expect(check()).toMatchObject({ status: 0 });
+        baseline([row(FOCUS_RULE, "a.test.ts", 2)], "lint/baseline.json");
+        const raised = check("--allow-increase");
+        expect(raised.status).toBe(1);
+        expect(raised.output).toContain(
+          "rose from 1 to 2 since the merge base with an unchanged reason",
+        );
+        expect(
+          readdirSync(root).filter((file) =>
+            file.startsWith(".stll-lint-baseline"),
+          ),
+        ).toEqual([]);
+      });
+    });
+
+  test("a merge base whose baseline is missing fails closed", () => {
     withRepository(({ root, check, config, baseline, write, commit }) => {
       write("a.test.ts", focused);
       config({});
       commit();
+      git(root, "branch", "base");
+      baseline([row(FOCUS_RULE, "a.test.ts", 1)]);
+      const result = check("--allow-increase");
+      expect(result.status).toBe(1);
+      expect(result.output).toContain(
+        ".oxlintrc.json at the merge base names the baseline baseline.json, which does not exist there",
+      );
+    });
+  });
+
+  test("paths and refs that read as options are refused", () => {
+    withBase(({ root, check, baseline, write, commit }) => {
+      write("--silent", focused);
+      commit();
+      baseline([
+        row(FOCUS_RULE, "--silent", 1),
+        row(FOCUS_RULE, "a.test.ts", 1),
+      ]);
+      const dashed = check("--allow-increase");
+      expect(dashed.status).toBe(1);
+      expect(dashed.output).toContain(
+        'row 1 needs a repository-relative file, not starting with "-"',
+      );
+      baseline([row(FOCUS_RULE, "a.test.ts", 1)]);
+      const ref = spawnSync(
+        process.execPath,
+        [CLI, "check", "--base", "--all"],
+        { cwd: root, env: gitEnv, encoding: "utf8" },
+      );
+      expect(ref.status).toBe(1);
+      expect(ref.stderr).toContain(
+        '--base needs a value not starting with "-"',
+      );
+    });
+  });
+
+  test("a baseline added in this diff counts every row as new", () => {
+    withRepository(({ root, check, config, baseline, write, commit }) => {
+      write("a.test.ts", focused);
+      write(".oxlintrc.json", JSON.stringify({ rules: {} }));
+      commit();
+      config({});
       git(root, "branch", "base");
       baseline([row(FOCUS_RULE, "a.test.ts", 1)]);
       expect(check().output).toContain("is new since the merge base");

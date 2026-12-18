@@ -57,8 +57,11 @@ export const readChangedLinesSettings = (
   const { rules, base, alwaysEnforce = [] } = scope;
   if (!isStringList(rules) || rules.length === 0)
     throw settingsError("rules must list one or more rule ids");
-  if (base !== undefined && (typeof base !== "string" || base === ""))
-    throw settingsError("base must be a non-empty git ref");
+  if (
+    base !== undefined &&
+    (typeof base !== "string" || base === "" || base.startsWith("-"))
+  )
+    throw settingsError('base must be a git ref, not starting with "-"');
   if (!isStringList(alwaysEnforce))
     throw settingsError("alwaysEnforce must list repository-relative paths");
   return { rules: new Set(rules), base, alwaysEnforce };

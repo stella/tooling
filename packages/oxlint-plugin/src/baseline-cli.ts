@@ -4,9 +4,10 @@
 // Enforces the two properties the lint run cannot see on its own:
 // - The baseline only shrinks. A row added since the merge base with <ref>,
 //   or a count raised since then, fails unless the run passes
-//   --allow-increase and the row's reason differs from the base's (a new
-//   row's reason always does), so every increase carries a stated reason in
-//   the same diff.
+//   --allow-increase and the row's reason differs from the base's beyond
+//   whitespace (a new row's reason always does), so every increase carries a
+//   stated reason in the same diff. The base rows come from the baseline the
+//   merge base's own config names, so moving the file keeps its history.
 // - Every row's rule runs on its file. The check lints the baseline's files
 //   with the repository's oxlint config while the plugin reports a probe per
 //   rule and file (see BASELINE_PROBE_ENV), so overrides, ignores and nested
@@ -14,7 +15,7 @@
 //   starts on its file can neither fail nor go stale, so it fails here.
 
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -54,13 +55,20 @@ const parseArguments = (argv: readonly string[]): ParsedArguments => {
       continue;
     }
     const value = rest[index + 1];
-    if ((flag !== "--base" && flag !== "--config") || value === undefined)
-      throw new Error(USAGE);
+    if (
+      (flag !== "--base" && flag !== "--config") ||
+      value === undefined ||
+      value === "" ||
+      value.startsWith("-")
+    )
+      throw new Error(
+        `${USAGE}\n(${flag} needs a value not starting with "-")`,
+      );
     index += 1;
     if (flag === "--base") base = value;
     else config = value;
   }
-  if (base === undefined || base === "") throw new Error(USAGE);
+  if (base === undefined) throw new Error(USAGE);
   return { type: "check", base, config, allowIncrease };
 };
 
@@ -68,7 +76,10 @@ type Oxlint = (args: readonly string[], env?: Record<string, string>) => string;
 
 // The repository's own oxlint, run by this runtime so a TypeScript config
 // loads as it does in the repository's lint script.
-const repositoryOxlint = (root: string, config: string | undefined): Oxlint => {
+const repositoryOxlint = (
+  root: string,
+  config: ConfigFile | undefined,
+): Oxlint => {
   const require = createRequire(path.join(root, "package.json"));
   let manifestPath: string;
   try {
@@ -84,7 +95,7 @@ const repositoryOxlint = (root: string, config: string | undefined): Oxlint => {
   if (typeof relative !== "string")
     throw new Error(`${manifestPath} names no oxlint bin`);
   const entry = path.join(path.dirname(manifestPath), relative);
-  const configArgs = config === undefined ? [] : ["-c", config];
+  const configArgs = config === undefined ? [] : ["-c", config.absolute];
   return (args, env = {}) => {
     const result = spawnSync(
       process.execPath,
@@ -122,18 +133,80 @@ type BaseRows = ReadonlyMap<string, { count: number; reason: string }>;
 
 const rowKey = (rule: string, file: string) => `${rule}\0${file}`;
 
-const baseRows = (root: string, base: string, source: string): BaseRows => {
+// Reasons compare by their words: reflowing or padding one states nothing new.
+const normalizeReason = (reason: string) =>
+  reason.trim().replaceAll(/\s+/gu, " ");
+
+const settingsOf = (loaded: unknown) =>
+  isRecord(loaded) ? loaded.settings : undefined;
+
+// A TypeScript or JavaScript config is a module, so the merge base's version
+// is loaded from a sibling of the current one: its relative and package
+// imports resolve as they do there.
+const loadBaseConfig = async (
+  root: string,
+  file: string,
+  text: string,
+): Promise<unknown> => {
+  if (file.endsWith(".json"))
+    return parseJson(`${file} at the merge base`, text);
+  const extension = path.extname(file);
+  const sibling = path.join(
+    root,
+    path.dirname(file),
+    `.stll-lint-baseline-${process.pid}${extension}`,
+  );
+  writeFileSync(sibling, text);
+  try {
+    return (await import(pathToFileURL(sibling).href)).default;
+  } finally {
+    rmSync(sibling, { force: true });
+  }
+};
+
+type BaseRowsOptions = {
+  root: string;
+  base: string;
+  /** The config the run uses; the merge base's is found the same way. */
+  config: ConfigFile | undefined;
+};
+
+// Rows of the baseline the merge base's config names. A merge base with no
+// config or no baseline setting has no rows (the diff adopts the baseline);
+// a setting whose file is missing or unreadable there fails the check.
+const baseRows = async ({
+  root,
+  base,
+  config,
+}: BaseRowsOptions): Promise<BaseRows> => {
   const merged = runGit(root, ["merge-base", base, "HEAD"]);
   if (merged.type === "failed")
     throw new Error(
       `No merge base between ${base} and HEAD. Fetch ${base} with its history (for example actions/checkout with fetch-depth: 0). (${merged.detail})`,
     );
-  const object = `${merged.stdout.trim()}:${source}`;
-  if (runGit(root, ["cat-file", "-e", object]).type === "failed")
-    return new Map();
+  const mergeBase = merged.stdout.trim();
+  const exists = (file: string) =>
+    runGit(root, ["cat-file", "-e", `${mergeBase}:${file}`]).type === "ok";
+  const baseConfig =
+    config === undefined ? CONFIG_NAMES.find(exists) : config.relative;
+  if (baseConfig === undefined || !exists(baseConfig)) return new Map();
+  const source = readBaselineSetting(
+    settingsOf(
+      await loadBaseConfig(
+        root,
+        baseConfig,
+        git(root, ["show", `${mergeBase}:${baseConfig}`]),
+      ),
+    ),
+  );
+  if (source === undefined) return new Map();
+  if (!exists(source))
+    throw new Error(
+      `${baseConfig} at the merge base names the baseline ${source}, which does not exist there, so increases cannot be checked against it.`,
+    );
   const rows = parseBaselineRows({
     source: `${source} at ${base}`,
-    text: git(root, ["show", object]),
+    text: git(root, ["show", `${mergeBase}:${source}`]),
     fileExists: () => true,
   });
   return new Map(
@@ -156,19 +229,32 @@ const CONFIG_NAMES = [
   "oxlint.config.mjs",
 ] as const;
 
+type ConfigFile = {
+  absolute: string;
+  /** Repository-relative, with "/" separators, as git names it. */
+  relative: string;
+};
+
+const configFile = (root: string, config: string): ConfigFile => {
+  const absolute = path.resolve(root, config);
+  const relative = path.relative(root, absolute).replaceAll(path.sep, "/");
+  if (relative.startsWith("../") || path.isAbsolute(relative))
+    throw new Error(`--config ${config} is outside the repository ${root}`);
+  return { absolute, relative };
+};
+
 // `oxlint --print-config` drops settings it does not know, so the setting is
 // read from the config itself; the probe then confirms that every rule reads
 // the same file.
 const configuredBaseline = async (
   root: string,
-  config: string | undefined,
+  config: ConfigFile | undefined,
 ): Promise<string> => {
   const file =
-    config === undefined
-      ? CONFIG_NAMES.map((name) => path.join(root, name)).find((candidate) =>
-          existsSync(candidate),
-        )
-      : path.resolve(root, config);
+    config?.absolute ??
+    CONFIG_NAMES.map((name) => path.join(root, name)).find((candidate) =>
+      existsSync(candidate),
+    );
   if (file === undefined)
     throw new Error(
       `No oxlint config in ${root} (${CONFIG_NAMES.join(", ")}): pass --config.`,
@@ -176,9 +262,7 @@ const configuredBaseline = async (
   const loaded: unknown = file.endsWith(".json")
     ? parseJson(file, readFileSync(file, "utf8"))
     : (await import(pathToFileURL(file).href)).default;
-  const source = readBaselineSetting(
-    isRecord(loaded) ? loaded.settings : undefined,
-  );
+  const source = readBaselineSetting(settingsOf(loaded));
   if (source === undefined)
     throw new Error(
       `${path.relative(root, file)} sets no settings.stll.baseline; nothing to check.`,
@@ -191,7 +275,9 @@ type Probe = { rule: string; file: string; baseline: string };
 const probe = (oxlint: Oxlint, files: readonly string[]): Probe[] => {
   const report = parseJson(
     "oxlint --format json",
-    oxlint(["--format", "json", ...files], { [BASELINE_PROBE_ENV]: "1" }),
+    oxlint(["--format", "json", "--", ...files], {
+      [BASELINE_PROBE_ENV]: "1",
+    }),
   );
   const diagnostics =
     isRecord(report) && Array.isArray(report.diagnostics)
@@ -222,10 +308,12 @@ const probe = (oxlint: Oxlint, files: readonly string[]): Probe[] => {
 
 const check = async ({
   base,
-  config,
+  config: configArgument,
   allowIncrease,
 }: CheckArguments): Promise<string[]> => {
   const root = git(process.cwd(), ["rev-parse", "--show-toplevel"]).trim();
+  const config =
+    configArgument === undefined ? undefined : configFile(root, configArgument);
   const source = await configuredBaseline(root, config);
   const oxlint = repositoryOxlint(root, config);
   const absolute = path.join(root, source);
@@ -236,7 +324,7 @@ const check = async ({
     text: readFileSync(absolute, "utf8"),
     fileExists: (file) => existsSync(path.join(root, file)),
   });
-  const previous = baseRows(root, base, source);
+  const previous = await baseRows({ root, base, config });
   const failures: string[] = [];
   for (const { rule, file, count, reason } of rows) {
     const before = previous.get(rowKey(rule, file));
@@ -249,7 +337,10 @@ const check = async ({
       failures.push(
         `${rule} ${file}: the row ${change}. Fix the hits instead, or state why in the row's reason and rerun with --allow-increase.`,
       );
-    else if (before !== undefined && before.reason === reason)
+    else if (
+      before !== undefined &&
+      normalizeReason(before.reason) === normalizeReason(reason)
+    )
       failures.push(
         `${rule} ${file}: the row ${change} with an unchanged reason. Say why the count rises in its reason.`,
       );
