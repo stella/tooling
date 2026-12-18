@@ -8,13 +8,15 @@
 //
 // Flagged: `.toThrow()` and `.toThrowError()` with no argument, on a chain
 //          rooted at `expect(...)`, including the `.rejects` and `.resolves`
-//          forms; and any throw matcher whose `expect` callback is async,
-//          because an async callback turns a synchronous throw into a
-//          rejected promise.
+//          forms and async callbacks.
 // Allowed: any argument (message substring, regex, error class, error
 //          instance, object carrying `message`), because each discriminates
 //          between errors. `.not.toThrow()` takes no argument by design: it
 //          asserts the absence of every error, so there is nothing to name.
+//          An async callback is treated like a synchronous one: Bun's throw
+//          matchers await the promise it returns, so a named matcher fails
+//          on a different rejection or on a normal return
+//          (no-vacuous-throw-assertion.test.ts pins that behavior).
 //
 // This is a syntax check on the assertion shape. It cannot prove the matcher
 // is specific enough (`.toThrow("")` still matches everything), only that the
@@ -38,7 +40,6 @@ const staticPropertyName = (node: unknown): string | null =>
 type ChainShape = {
   negated: boolean;
   rootedAtExpect: boolean;
-  asyncCallback: boolean;
 };
 
 // Walk the member chain beneath the matcher. `expect(x).rejects.toThrow` has
@@ -52,17 +53,7 @@ const describeChain = (start: unknown): ChainShape => {
     }
     current = current.object;
   }
-  const rootedAtExpect = isCallTo(current, EXPECT_CALLEE);
-  const argument =
-    isAstNode(current) && Array.isArray(current.arguments)
-      ? current.arguments.at(0)
-      : undefined;
-  const asyncCallback =
-    isAstNode(argument) &&
-    (argument.type === "ArrowFunctionExpression" ||
-      argument.type === "FunctionExpression") &&
-    argument.async === true;
-  return { negated, rootedAtExpect, asyncCallback };
+  return { negated, rootedAtExpect: isCallTo(current, EXPECT_CALLEE) };
 };
 
 const plugin: Plugin = definePlugin({
@@ -77,11 +68,6 @@ const plugin: Plugin = definePlugin({
             "so it stops guarding the failure it was written for. Name the " +
             "expected error: a message substring, a regex, an error class, " +
             "or an object with `message`.",
-          asyncThrow:
-            "An async callback turns a synchronous throw into a rejected " +
-            "promise. Use a synchronous callback for `{{matcher}}`, or " +
-            "capture the rejection with `rejectionOf` from " +
-            "`@stll/test-kit` (`expect(await rejectionOf(promise))...`).",
         },
       },
       createOnce(context) {
@@ -95,21 +81,10 @@ const plugin: Plugin = definePlugin({
             ) {
               return;
             }
-            const { negated, rootedAtExpect, asyncCallback } = describeChain(
+            const { negated, rootedAtExpect } = describeChain(
               node.callee.object,
             );
-            if (!rootedAtExpect) {
-              return;
-            }
-            if (asyncCallback) {
-              context.report({
-                node,
-                messageId: "asyncThrow",
-                data: { matcher },
-              });
-              return;
-            }
-            if (negated || node.arguments.length > 0) {
+            if (!rootedAtExpect || negated || node.arguments.length > 0) {
               return;
             }
             context.report({

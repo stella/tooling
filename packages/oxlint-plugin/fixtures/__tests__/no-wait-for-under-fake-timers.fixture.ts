@@ -230,11 +230,60 @@ describe("reports a looped fake-timer installation after restoration", () => {
   });
 });
 
-describe("reports when fake timers are installed after the wait", () => {
-  test("unsafe", async () => {
+// The clock at the wait decides; an installation after it does not.
+describe("accepts an installation after a wait that runs on real timers", () => {
+  test("safe", async () => {
     jest.useFakeTimers();
     jest.useRealTimers();
+    // expect-clean: bun-test-hygiene/no-wait-for-under-fake-timers
+    await waitFor(() => true);
+    jest.useFakeTimers();
+  });
+});
+
+describe("accepts a restoration over a hook installation, with a later reinstall", () => {
+  beforeEach(() => jest.useFakeTimers());
+  test("safe", async () => {
+    jest.useRealTimers();
+    // expect-clean: bun-test-hygiene/no-wait-for-under-fake-timers
+    await waitFor(() => true);
+    jest.useFakeTimers();
+  });
+});
+
+describe("reports an installation between a restoration and the wait under a hook installation", () => {
+  beforeEach(() => jest.useFakeTimers());
+  test("unsafe", async () => {
+    jest.useRealTimers();
+    jest.useFakeTimers();
     // oxlint-disable-next-line bun-test-hygiene/no-wait-for-under-fake-timers
+    await waitFor(() => true);
+  });
+});
+
+describe("reports a wait that a later installation in its loop runs under", () => {
+  test("unsafe", async () => {
+    for (const _item of items) {
+      // oxlint-disable-next-line bun-test-hygiene/no-wait-for-under-fake-timers
+      await waitFor(() => true);
+      jest.useFakeTimers();
+    }
+  });
+});
+
+describe("accepts a loop whose installation follows it", () => {
+  test("safe", async () => {
+    for (const _item of items) {
+      // expect-clean: bun-test-hygiene/no-wait-for-under-fake-timers
+      await waitFor(() => true);
+    }
+    jest.useFakeTimers();
+  });
+});
+
+describe("accepts an installation only after the wait", () => {
+  test("safe", async () => {
+    // expect-clean: bun-test-hygiene/no-wait-for-under-fake-timers
     await waitFor(() => true);
     jest.useFakeTimers();
   });

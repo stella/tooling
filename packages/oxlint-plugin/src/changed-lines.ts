@@ -22,6 +22,7 @@
 // checked on every line.
 
 import { spawnSync } from "node:child_process";
+import { lstatSync } from "node:fs";
 import path from "node:path";
 
 type ChangedLinesSettings = {
@@ -114,8 +115,15 @@ const unquoteGitPath = (quoted: string): string => {
 const DESTINATION_PREFIX = "b/";
 const HUNK_HEADER = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/u;
 
+// Git ends a `---`/`+++` path that contains a space, quoted or not, with one
+// tab, so a reader can tell the path from trailing text.
+const PATH_DELIMITER = "\t";
+
 const destinationPath = (header: string): string | undefined => {
-  const raw = header.slice("+++ ".length);
+  const delimited = header.slice("+++ ".length);
+  const raw = delimited.endsWith(PATH_DELIMITER)
+    ? delimited.slice(0, -PATH_DELIMITER.length)
+    : delimited;
   if (raw === "/dev/null") return undefined;
   const unquoted = raw.startsWith('"') ? unquoteGitPath(raw) : raw;
   if (!unquoted.startsWith(DESTINATION_PREFIX))
@@ -181,6 +189,26 @@ const git = (cwd: string, args: readonly string[]): string => {
   return result.stdout;
 };
 
+/**
+ * `parseChangedLines` for a diff of the working tree at `root`. A path read
+ * wrongly would leave its lines unchanged and silently drop their
+ * diagnostics, so every changed path must name a file on disk.
+ */
+export const mapChangedLines = (
+  root: string,
+  diff: string,
+): ReadonlyMap<string, ReadonlySet<number>> => {
+  const lines = parseChangedLines(diff);
+  for (const file of lines.keys())
+    if (
+      lstatSync(path.join(root, file), { throwIfNoEntry: false }) === undefined
+    )
+      throw new Error(
+        `Changed-lines lint scope read ${JSON.stringify(file)} from git diff, but no such file exists in ${root}. Set STLL_LINT_FULL_SCOPE=all and report the path.`,
+      );
+  return lines;
+};
+
 type ReadChangedLinesOptions = { root: string; base: string };
 
 /**
@@ -218,7 +246,7 @@ export const readChangedLines = ({
   ])
     .split("\0")
     .filter((file) => file !== "");
-  return { lines: parseChangedLines(diff), untracked: new Set(untracked) };
+  return { lines: mapChangedLines(root, diff), untracked: new Set(untracked) };
 };
 
 type ChangedLinesScopeOptions = {

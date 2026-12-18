@@ -88,10 +88,14 @@
 //   therefore race its own application timeout. Tests drive the fake clock in
 //   `act`, then use a synchronous query or assertion. The rule follows
 //   `jest.useFakeTimers()` and `vi.useFakeTimers()` in a test callback and in
-//   enclosing `beforeAll`/`beforeEach` callbacks, in hook execution order; a
-//   real-timer restoration that is a direct statement of the test (or of a
-//   `beforeEach`) before the wait, with no later installation, makes the wait
-//   valid.
+//   enclosing `beforeAll`/`beforeEach` callbacks, in hook execution order,
+//   and takes the clock state at the wait: the last installation, or the
+//   last real-timer restoration that is a direct statement of the test (or
+//   of a `beforeEach`), before the wait decides. Changes after the wait do
+//   not count, except an installation later in a loop around the wait,
+//   which the next pass runs under. It fails closed: a restoration in a
+//   nested block and installations in exclusive branches count as possibly
+//   leaving fake timers active.
 
 import { type Plugin } from "@oxlint/plugins";
 
@@ -169,6 +173,13 @@ const REAL_TIMER_RESTORE = "useRealTimers";
 const REAL_TIMER_HELPER = "restoreRealTimers";
 const RETRYING_QUERY = /^(?:waitFor|waitForElementToBeRemoved|findBy[A-Z].*)$/u;
 const FAKE_TIMER_PREFILTER = /useFakeTimers|waitFor|findBy/u;
+const LOOP_TYPES: ReadonlySet<string> = new Set([
+  "DoWhileStatement",
+  "ForInStatement",
+  "ForOfStatement",
+  "ForStatement",
+  "WhileStatement",
+]);
 
 const FORCED_DATABASE_DROP =
   /(?:^|;)\s*DROP\s+DATABASE\b[^;]*(?:\bWITH\s*)?\(\s*FORCE\b/iu;
@@ -1516,6 +1527,17 @@ const plugin: Plugin = definePlugin({
         ) =>
           left !== undefined &&
           (right === undefined || left.range[0] > right.range[0]);
+        const enclosingLoops = (node: AstNode, callback: AstNode) => {
+          const loops: AstNode[] = [];
+          let current: unknown = node.parent;
+          while (isAstNode(current) && current !== callback) {
+            if (LOOP_TYPES.has(current.type)) {
+              loops.push(current);
+            }
+            current = current.parent;
+          }
+          return loops;
+        };
         const callbackSize = (callback: AstNode) =>
           callback.range[1] - callback.range[0];
 
@@ -1626,24 +1648,29 @@ const plugin: Plugin = definePlugin({
                   inheritedFakeTimers = startsAfter(fake, real);
                 }
               }
-              const testHasFakeTimers = fakeTimerCalls.some((call) =>
-                isInside(call, callback),
-              );
+              // The clock at the wait is the last change before it: an
+              // installation anywhere in the test, or a restoration that is
+              // a direct statement of the test. Changes after the wait do
+              // not affect it.
               const waitStatement = callbackBodyStatement(wait, callback);
+              const lastInstallation = fakeTimerCalls.findLast(
+                (call) => isInside(call, callback) && startsBefore(call, wait),
+              );
               const lastRestoration = directRestorations(callback).findLast(
                 (call) => startsBefore(call, waitStatement),
               );
-              const hasLaterInstallation = fakeTimerCalls.some(
-                (call) =>
-                  isInside(call, callback) &&
-                  startsAfter(call, lastRestoration),
+              const fakeAtWait =
+                lastInstallation === undefined && lastRestoration === undefined
+                  ? inheritedFakeTimers
+                  : startsAfter(lastInstallation, lastRestoration);
+              // A loop around the wait carries an installation after it into
+              // the next pass.
+              const loopCarried = enclosingLoops(wait, callback).some((loop) =>
+                fakeTimerCalls.some(
+                  (call) => isInside(call, loop) && !startsBefore(call, wait),
+                ),
               );
-              const restoredBeforeWait =
-                lastRestoration !== undefined && !hasLaterInstallation;
-              if (
-                (inheritedFakeTimers || testHasFakeTimers) &&
-                !restoredBeforeWait
-              ) {
+              if (fakeAtWait || loopCarried) {
                 context.report({ node: wait, messageId: "fakeTimerWait" });
               }
             }

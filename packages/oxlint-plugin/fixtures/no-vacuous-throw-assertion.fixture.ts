@@ -18,14 +18,23 @@ declare const policy: { toThrow: () => void };
 declare const bad: string;
 declare const good: string;
 
-// --- async callbacks, even with a named error or negation ---
+// --- async callbacks: the matcher awaits the returned promise ---
+// Measured on the pinned Bun: `toThrow(TypeError)` on an async callback fails
+// when the callback rejects with a RangeError or returns normally, as it does
+// for a synchronous callback (see no-vacuous-throw-assertion.test.ts). A
+// named matcher discriminates; only the unnamed form is vacuous.
 
-// oxlint-disable-next-line no-vacuous-throw-assertion/no-vacuous-throw-assertion, require-await -- an async callback without await is the case under test
+// expect-clean: no-vacuous-throw-assertion/no-vacuous-throw-assertion
+// oxlint-disable-next-line require-await -- an async callback without await is the case under test
 expect(async () => parse(bad)).toThrow("invalid identifier");
-// oxlint-disable-next-line no-vacuous-throw-assertion/no-vacuous-throw-assertion, require-await, prefer-arrow-callback -- an async function expression is the case under test
+// expect-clean: no-vacuous-throw-assertion/no-vacuous-throw-assertion
+// oxlint-disable-next-line require-await, prefer-arrow-callback -- an async function expression is the case under test
 expect(async function () { parse(bad); }).toThrowError(TypeError);
+// expect-clean: no-vacuous-throw-assertion/no-vacuous-throw-assertion
+// oxlint-disable-next-line require-await -- an async callback without await is the case under test
+expect(async () => parse(good)).not.toThrow();
 // oxlint-disable-next-line no-vacuous-throw-assertion/no-vacuous-throw-assertion, require-await -- an async callback without await is the case under test
-expect(async () => parse(good)).not.toThrow("invalid identifier");
+expect(async () => parse(bad)).toThrow();
 // expect-clean: no-vacuous-throw-assertion/no-vacuous-throw-assertion
 expect(() => { void load(); }).toThrow("invalid identifier");
 

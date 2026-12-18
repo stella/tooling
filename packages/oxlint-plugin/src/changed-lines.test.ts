@@ -6,6 +6,7 @@ import path from "node:path";
 
 import {
   changedLinesScopeAllows,
+  mapChangedLines,
   parseChangedLines,
   readChangedLines,
   readChangedLinesSettings,
@@ -229,6 +230,43 @@ describe("readChangedLines", () => {
         "a.ts": new Set([2, 5]),
       });
       expect([...changes.untracked]).toEqual(["new.ts"]);
+    });
+  });
+
+  test("reads paths with spaces, quotes and non-ASCII characters", () => {
+    withRepository((root) => {
+      const names = [
+        "space name.ts",
+        "\u017elutý.ts",
+        'sp ace"quote.ts',
+        'q"uote.ts',
+      ];
+      for (const name of names) writeFileSync(path.join(root, name), "1\n2\n");
+      git(root, "add", ".");
+      git(root, "commit", "-q", "-m", "base");
+      git(root, "branch", "base");
+      for (const name of names)
+        writeFileSync(path.join(root, name), "1\ntwo\n");
+
+      const changes = readChangedLines({ root, base: "base" });
+
+      expect(Object.fromEntries(changes.lines)).toEqual(
+        Object.fromEntries(names.map((name) => [name, new Set([2])])),
+      );
+    });
+  });
+
+  test("a diff path that names no file fails closed", () => {
+    withRepository((root) => {
+      writeFileSync(path.join(root, "a.ts"), "1\n");
+      const diff = (file: string) =>
+        `diff --git a/${file} b/${file}\n--- a/${file}\n+++ b/${file}\n@@ -1 +1 @@\n`;
+      expect(Object.fromEntries(mapChangedLines(root, diff("a.ts")))).toEqual({
+        "a.ts": new Set([1]),
+      });
+      expect(() => mapChangedLines(root, diff("missing.ts"))).toThrow(
+        'read "missing.ts" from git diff, but no such file exists',
+      );
     });
   });
 
