@@ -17,6 +17,7 @@ const TEST_TIMING_FIXTURES =
 const fixtureSleepModules = [
   { module: "@fixture/sleep", name: "sleep" },
   { module: `./${TEST_TIMING_FIXTURES}/helpers/sleep`, name: "sleep" },
+  { module: `./${TEST_TIMING_FIXTURES}/helpers/nap`, name: "default" },
 ];
 const fixturePlaywrightHelpers = [`./${TEST_TIMING_FIXTURES}/helpers/test.ts`];
 
@@ -146,7 +147,23 @@ export default library({
       },
     },
     {
-      files: [`${TEST_TIMING_FIXTURES}/polling-loop.fixture.ts`],
+      files: [
+        `${TEST_TIMING_FIXTURES}/real-time-wait-installer-fake-timers.fixture.ts`,
+      ],
+      rules: {
+        "test-timing/no-real-time-wait": [
+          "error",
+          {
+            sleepModules: fixtureSleepModules,
+            fakeTimerInstallers: [
+              { module: "@fixture/clock", name: "installClock" },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      files: [`${TEST_TIMING_FIXTURES}/polling-loop*.fixture.ts`],
       rules: {
         "test-timing/no-polling-loop": [
           "error",

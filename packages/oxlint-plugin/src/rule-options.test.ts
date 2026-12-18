@@ -59,6 +59,15 @@ describe("module options", () => {
     expect(includesModule(modules, "lib/sleep", importer)).toBe(false);
   });
 
+  test('"." and ".." name the directory index', () => {
+    const modules = readModuleList(scope, ["./lib/clock"], []);
+    const inside = path.join(root, "lib/clock/case.test.ts");
+    const below = path.join(root, "lib/clock/nested/case.test.ts");
+    expect(includesModule(modules, ".", inside)).toBe(true);
+    expect(includesModule(modules, "..", below)).toBe(true);
+    expect(includesModule(modules, ".", importer)).toBe(false);
+  });
+
   test("an absolute path resolves like a relative one", () => {
     const modules = readModuleList(scope, [path.join(root, "lib/clock")], []);
     expect(includesModule(modules, "../lib/clock/index", importer)).toBe(true);

@@ -362,12 +362,34 @@ const bindingFromVariable = (
     definition.type !== "Variable" ||
     !isAstNode(node) ||
     node.type !== "VariableDeclarator" ||
-    !isSingleAssignment(variable) ||
-    !isIdentifier(node.id)
+    !isSingleAssignment(variable)
   ) {
     return null;
   }
-  return resolveImportedExpressionForEnforcement(context, node.init, seen);
+  if (isIdentifier(node.id)) {
+    return resolveImportedExpressionForEnforcement(context, node.init, seen);
+  }
+  // `const { setTimeout: delay } = timers`, for a namespace import `timers`.
+  if (
+    !isAstNode(node.id) ||
+    node.id.type !== "ObjectPattern" ||
+    !Array.isArray(node.id.properties)
+  ) {
+    return null;
+  }
+  const property: unknown = node.id.properties.find(
+    (candidate) =>
+      isAstNode(candidate) &&
+      candidate.type === "Property" &&
+      candidate.computed !== true &&
+      candidate.value === definition.name,
+  );
+  return isAstNode(property)
+    ? memberOfNamespace(
+        resolveImportedExpressionForEnforcement(context, node.init, seen),
+        getPropertyName(property.key),
+      )
+    : null;
 };
 
 // The module export an expression evaluates to, or null for a local,

@@ -13,19 +13,25 @@
 // files in the configuration.
 //
 // Module options name a package or a file. A package name
-// ("@playwright/test") matches an import with exactly that specifier. A value
-// starting with `./` or `../`, or an absolute path, resolves against the
-// directory oxlint runs in (`context.cwd`; a rule is not told where its
-// configuration file is) and matches every relative import that resolves to
-// the same file, trying `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs`,
-// `.cjs` and `/index.*`, and reading a `.js` specifier as its `.ts` source.
+// ("@playwright/test") matches an import with exactly that specifier. A
+// path (`.`, `..`, a value starting with `./` or `../`, or an absolute one)
+// resolves against the directory oxlint runs in (`context.cwd`; a rule is
+// not told where its configuration file is) and matches every relative
+// import (`.` and `..` included) that resolves to the same file, trying
+// `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs`, `.cjs` and
+// `/index.*`, and reading a `.js` specifier as its `.ts` source.
 // A path that resolves to no file is a configuration error.
 //
 // no-real-time-wait
+//   Globals and imports are followed through never-reassigned aliases and
+//   destructuring (`const { sleep } = Bun`, `const { setTimeout: delay } =
+//   timers`), and globals through `globalThis`, `global`, `window` and
+//   `self`.
 //   Flagged:
 //     Bun.sleep(n), Bun.sleepSync(n), `sleep` / `sleepSync` imported from "bun"
 //     setTimeout / setInterval imported from "node:timers/promises" or
 //       "timers/promises", and their `scheduler.wait(n)`
+//     `promisify(setTimeout)` from "node:util"
 //     <receiver>.waitForTimeout(n) (Playwright pages, frames, locators)
 //     new Promise((resolve) => setTimeout(resolve, n)): the global
 //       `setTimeout` called anywhere in the executor's own body. A local
@@ -39,11 +45,17 @@
 //       a guard the test clears
 //     a `setTimeout`-built wait (the promise form, a discarded global timer,
 //       a `sleepModules` helper) in a file that installs fake timers
-//       (`jest.useFakeTimers()`, `vi.useFakeTimers()`, or `useFakeTimers()`
-//       from @stll/test-kit), where the test advances the clock itself
+//       (`jest.useFakeTimers()` or `vi.useFakeTimers()`, also destructured,
+//       or a `fakeTimerInstallers` function), where the test advances the
+//       clock itself
 //     a site with a `// real-time: <reason>` comment
-//   Options: `sleepModules: [{ module, name }]`, sleep helpers built on the
-//     global `setTimeout` (so fake timers drive them).
+//   Options:
+//     `sleepModules: [{ module, name }]`, sleep helpers built on the global
+//       `setTimeout` (so fake timers drive them); `name: "default"` names a
+//       default export
+//     `fakeTimerInstallers: [{ module, name }]` (default `[{ module:
+//       "@stll/test-kit", name: "useFakeTimers" }]`), functions that install
+//       fake timers for the test process
 //
 // no-polling-loop
 //   Flagged: a `for`, `while` or `do`-`while` loop that waits on the clock or
@@ -127,7 +139,9 @@ import {
 import {
   aliasInitializer,
   isTrustedGlobal,
+  isTrustedGlobalPath,
   trustedGlobalName,
+  trustedGlobalPath,
 } from "./trusted-names.ts";
 import {
   EXPRESSION_WRAPPER_TYPES,
@@ -175,6 +189,48 @@ const readSleepModules = (rule: string, { raw, cwd }: OptionInput) =>
       SLEEP_MODULES_OPTION
     ],
   );
+
+const FAKE_TIMER_INSTALLERS_OPTION = "fakeTimerInstallers";
+const DEFAULT_FAKE_TIMER_INSTALLERS = [
+  { module: "@stll/test-kit", name: "useFakeTimers" },
+];
+
+const realTimeWaitSchema: JsonSchema[] = [
+  {
+    type: "object",
+    properties: {
+      [SLEEP_MODULES_OPTION]: moduleExportListSchema,
+      [FAKE_TIMER_INSTALLERS_OPTION]: moduleExportListSchema,
+    },
+    additionalProperties: false,
+  },
+];
+
+type RealTimeWaitOptions = {
+  sleeps: readonly ConfiguredExport[];
+  fakeTimerInstallers: readonly ConfiguredExport[];
+};
+
+const readRealTimeWaitOptions = ({
+  raw,
+  cwd,
+}: OptionInput): RealTimeWaitOptions => {
+  const label = `test-timing/${REAL_TIME_WAIT_RULE}`;
+  const options = optionsRecord(label, raw, [
+    SLEEP_MODULES_OPTION,
+    FAKE_TIMER_INSTALLERS_OPTION,
+  ]);
+  return {
+    sleeps: readModuleExportList(
+      { label: `${label}: \`${SLEEP_MODULES_OPTION}\``, cwd },
+      options[SLEEP_MODULES_OPTION],
+    ),
+    fakeTimerInstallers: readModuleExportList(
+      { label: `${label}: \`${FAKE_TIMER_INSTALLERS_OPTION}\``, cwd },
+      options[FAKE_TIMER_INSTALLERS_OPTION] ?? DEFAULT_FAKE_TIMER_INSTALLERS,
+    ),
+  };
+};
 
 const TIMEOUT_OPTION = {
   allowedTimeoutHelpers: "allowedTimeoutHelpers",
@@ -481,28 +537,14 @@ const ownNodes = (root: unknown): AstNode[] => {
   return out;
 };
 
-const GLOBAL_OBJECTS = ["globalThis", "window", "self"] as const;
-
-// `name`, or `globalThis.name` / `window.name` / `self.name`, as the runtime
-// global.
+// The runtime global `name`, however the file spells it: `name`,
+// `globalThis.name` (or `global`, `window`, `self`), an alias or a
+// destructured binding of either.
 const isGlobalFunction = (
   context: ScopeContext,
   node: unknown,
   name: string,
-): boolean => {
-  const expression = unwrapExpression(node);
-  if (isTrustedGlobal(context, expression, name)) {
-    return true;
-  }
-  return (
-    isAstNode(expression) &&
-    expression.type === "MemberExpression" &&
-    memberPropertyName(expression) === name &&
-    GLOBAL_OBJECTS.some((owner) =>
-      isTrustedGlobal(context, expression.object, owner),
-    )
-  );
-};
+): boolean => isTrustedGlobalPath(context, node, [name]);
 
 /** A real-clock wait: how it is spelled, and whether fake timers drive it. */
 type Wait = { pattern: string; fakeable: boolean };
@@ -513,6 +555,8 @@ type WaitLookup = {
   importer: string;
   sleeps: readonly ConfiguredExport[];
 };
+
+const PROMISE_GLOBAL = "Promise";
 
 const TIMER_PROMISE_MODULES: ReadonlySet<string> = new Set([
   "node:timers/promises",
@@ -527,9 +571,62 @@ const SLEEP_EXPORTS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ["bun", new Set(["sleep", "sleepSync"])],
 ]);
 
+const BUN_GLOBAL = "Bun";
 const BUN_SLEEPS: ReadonlySet<string> = new Set(["sleep", "sleepSync"]);
 
 const GLOBAL_TIMERS = ["setTimeout", "setInterval"] as const;
+
+const SCHEDULER = "scheduler";
+const SCHEDULER_WAIT = "wait";
+const WAIT_FOR_TIMEOUT = "waitForTimeout";
+
+const DEFAULT_EXPORT = "default";
+
+const UTIL_MODULES: ReadonlySet<string> = new Set(["node:util", "util"]);
+const PROMISIFY = "promisify";
+// The timer `promisify` turns into a promise through its custom
+// implementation, which is `timers/promises`' and so ignores fake timers.
+const PROMISIFIED_TIMER = "setTimeout";
+
+// `promisify` from node:util, imported by name or read off the module.
+const isPromisify = (context: ScopeContext, callee: unknown): boolean => {
+  const binding = resolveImportedExpressionForEnforcement(context, callee);
+  if (binding !== null) {
+    return binding.imported === PROMISIFY && UTIL_MODULES.has(binding.source);
+  }
+  const expression = unwrapExpression(callee);
+  if (
+    !isAstNode(expression) ||
+    expression.type !== "MemberExpression" ||
+    memberPropertyName(expression) !== PROMISIFY
+  ) {
+    return false;
+  }
+  const owner = resolveImportedExpressionForEnforcement(
+    context,
+    expression.object,
+  );
+  return owner?.imported === DEFAULT_EXPORT && UTIL_MODULES.has(owner.source);
+};
+
+// `promisify(setTimeout)`, called in place or through a never-reassigned
+// local it was assigned to.
+const isPromisifiedTimer = (
+  context: ScopeContext,
+  callee: AstNode,
+): boolean => {
+  const call =
+    callee.type === "CallExpression"
+      ? callee
+      : unwrapExpression(aliasInitializer(context, callee));
+  return (
+    isAstNode(call) &&
+    call.type === "CallExpression" &&
+    Array.isArray(call.arguments) &&
+    isPromisify(context, call.callee) &&
+    isGlobalFunction(context, call.arguments.at(0), PROMISIFIED_TIMER)
+  );
+};
 
 // A `new Promise(executor)` whose executor, when it runs, calls one of the
 // global `timers`, e.g. `new Promise((resolve) => setTimeout(resolve, 5))`.
@@ -540,7 +637,7 @@ const promiseScheduledBy = (
 ): string | null => {
   if (
     node.type !== "NewExpression" ||
-    !isTrustedGlobal(context, node.callee, "Promise") ||
+    !isTrustedGlobal(context, node.callee, PROMISE_GLOBAL) ||
     !Array.isArray(node.arguments)
   ) {
     return null;
@@ -628,28 +725,36 @@ const realTimeWait = (
       ? { pattern: timer, fakeable: true }
       : null;
   }
+  const globalPath = trustedGlobalPath(context, callee);
+  const bunSleep = globalPath?.length === 2 ? globalPath.at(1) : undefined;
+  if (
+    globalPath?.at(0) === BUN_GLOBAL &&
+    bunSleep !== undefined &&
+    BUN_SLEEPS.has(bunSleep)
+  ) {
+    return { pattern: `${BUN_GLOBAL}.${bunSleep}`, fakeable: false };
+  }
+  if (isPromisifiedTimer(context, callee)) {
+    return { pattern: `${PROMISIFY}(${PROMISIFIED_TIMER})`, fakeable: false };
+  }
   if (callee.type === "MemberExpression") {
     const property = memberPropertyName(callee);
-    if (property === "waitForTimeout") {
-      return { pattern: "waitForTimeout", fakeable: false };
+    if (property === WAIT_FOR_TIMEOUT) {
+      return { pattern: WAIT_FOR_TIMEOUT, fakeable: false };
     }
-    if (
-      property !== null &&
-      BUN_SLEEPS.has(property) &&
-      isTrustedGlobal(context, callee.object, "Bun")
-    ) {
-      return { pattern: `Bun.${property}`, fakeable: false };
-    }
-    if (property === "wait") {
+    if (property === SCHEDULER_WAIT) {
       const owner = resolveImportedExpressionForEnforcement(
         context,
         callee.object,
       );
       if (
-        owner?.imported === "scheduler" &&
+        owner?.imported === SCHEDULER &&
         TIMER_PROMISE_MODULES.has(owner.source)
       ) {
-        return { pattern: `${owner.source}#scheduler.wait`, fakeable: false };
+        return {
+          pattern: `${owner.source}#${SCHEDULER}.${SCHEDULER_WAIT}`,
+          fakeable: false,
+        };
       }
     }
   }
@@ -674,13 +779,46 @@ const FAKE_TIMER_FRAMEWORKS: ReadonlyMap<string, ReadonlySet<string>> = new Map(
   ],
 );
 const FAKE_TIMER_GLOBALS = ["jest", "vi"] as const;
-const TEST_KIT_MODULE = "@stll/test-kit";
 const FAKE_TIMER_INSTALL = "useFakeTimers";
 
-// `jest.useFakeTimers()`, `vi.useFakeTimers()` or test-kit's
-// `useFakeTimers()`: the file replaces the global timers, so a
-// `setTimeout`-built wait in it runs when the test advances them.
-const installsFakeTimers = (context: ScopeContext, node: unknown): boolean => {
+type MethodReference = { owner: unknown; method: string | null };
+
+// The object and method a callee reads: `owner.method`, or a local bound to
+// one (`const { method } = owner`, `const m = owner.method`).
+const methodReference = (
+  context: ScopeContext,
+  callee: AstNode,
+): MethodReference | null => {
+  if (callee.type === "MemberExpression") {
+    return { owner: callee.object, method: memberPropertyName(callee) };
+  }
+  const binding = declaredBinding(context, callee);
+  if (binding === null) {
+    return null;
+  }
+  if (binding.key !== null) {
+    return { owner: binding.init, method: binding.key };
+  }
+  const init = unwrapExpression(binding.init);
+  return isAstNode(init) && init.type === "MemberExpression"
+    ? { owner: init.object, method: memberPropertyName(init) }
+    : null;
+};
+
+type FakeTimerLookup = {
+  context: ScopeContext;
+  importer: string;
+  installers: readonly ConfiguredExport[];
+};
+
+// `jest.useFakeTimers()`, `vi.useFakeTimers()` (also destructured or
+// aliased), or a `fakeTimerInstallers` function: the file replaces the
+// global timers, so a `setTimeout`-built wait in it runs when the test
+// advances them.
+const installsFakeTimers = (
+  { context, importer, installers }: FakeTimerLookup,
+  node: unknown,
+): boolean => {
   if (!isAstNode(node) || node.type !== "CallExpression") {
     return false;
   }
@@ -688,37 +826,63 @@ const installsFakeTimers = (context: ScopeContext, node: unknown): boolean => {
   if (!isAstNode(callee)) {
     return false;
   }
-  if (callee.type !== "MemberExpression") {
-    const binding = resolveImportedExpressionForEnforcement(context, callee);
-    return (
-      binding?.source === TEST_KIT_MODULE &&
-      binding.imported === FAKE_TIMER_INSTALL
-    );
+  if (
+    includesExport(
+      installers,
+      resolveImportedExpressionForEnforcement(context, callee),
+      importer,
+    )
+  ) {
+    return true;
   }
-  if (memberPropertyName(callee) !== FAKE_TIMER_INSTALL) {
+  const reference = methodReference(context, callee);
+  if (reference?.method !== FAKE_TIMER_INSTALL) {
     return false;
   }
-  const owner = resolveImportedExpressionForEnforcement(context, callee.object);
+  const owner = resolveImportedExpressionForEnforcement(
+    context,
+    reference.owner,
+  );
   if (owner !== null) {
     return (
       FAKE_TIMER_FRAMEWORKS.get(owner.source)?.has(owner.imported) === true
     );
   }
   return FAKE_TIMER_GLOBALS.some((name) =>
-    isTrustedGlobal(context, callee.object, name),
+    isTrustedGlobal(context, reference.owner, name),
   );
 };
 
-const WAIT_HINT = /sleep|scheduler|setTimeout|setInterval|waitForTimeout/u;
+// Every name `realTimeWait` matches by. Each form it reports spells one of
+// them in the file: the call itself, or the alias, destructuring or import
+// it reaches the wait through.
+const WAIT_NAMES: readonly string[] = [
+  ...GLOBAL_TIMERS,
+  BUN_GLOBAL,
+  ...BUN_SLEEPS,
+  ...[...SLEEP_EXPORTS.values()].flatMap((names) => Array.from(names)),
+  SCHEDULER,
+  WAIT_FOR_TIMEOUT,
+];
 
-// Whether the file text can hold a wait: a built-in spelling, or the export
-// name of a configured sleep helper (its import names it).
+// A default export is called under the name its import gives it, so any
+// default import may bring in a default-exported sleep helper.
+const DEFAULT_IMPORT = /\bimport\s+[\p{L}_$][\p{L}\p{N}_$]*\s*(?:,|from\b)/u;
+
+// The prefilter of a wait rule: whether the file text can hold a wait. A
+// file skipped here is never visited, so the names come from the tables the
+// rule matches with, never from a hand-kept list.
 const mentionsWait = (
   text: string,
-  hint: RegExp,
+  names: readonly string[],
   sleeps: readonly ConfiguredExport[],
 ): boolean =>
-  hint.test(text) || sleeps.some(({ imported }) => text.includes(imported));
+  names.some((name) => text.includes(name)) ||
+  sleeps.some(({ imported }) =>
+    imported === DEFAULT_EXPORT
+      ? DEFAULT_IMPORT.test(text)
+      : text.includes(imported),
+  );
 
 // --- Polling loops -----------------------------------------------------------
 
@@ -746,7 +910,7 @@ const isSchedulerTick = (context: ScopeContext, node: AstNode): boolean => {
     isAstNode(callee) &&
     callee.type === "MemberExpression" &&
     memberPropertyName(callee) === "resolve" &&
-    isTrustedGlobal(context, callee.object, "Promise")
+    isTrustedGlobal(context, callee.object, PROMISE_GLOBAL)
   ) {
     // `await Promise.resolve()` yields a tick; `Promise.resolve(value)` is a
     // value a fake hands back.
@@ -923,8 +1087,15 @@ const stopsOnPredicate = (loop: AstNode): boolean =>
   hasConditionalExit(loop) ||
   (isAstNode(loop.test) && !isTrueLiteral(loop.test) && !isCounterTest(loop));
 
-const POLL_HINT =
-  /sleep|setTimeout|setInterval|setImmediate|waitForTimeout|queueMicrotask|requestAnimationFrame|Promise\.resolve/u;
+// Every name `waitsOnClock` matches by: the waits and the scheduler ticks.
+// It also follows `act` callbacks and functions of the file, whose waits
+// spell these names in the same file.
+const POLL_NAMES: readonly string[] = [
+  ...WAIT_NAMES,
+  ...TICK_SCHEDULERS,
+  ...[...TICK_EXPORTS.values()].flatMap((names) => Array.from(names)),
+  PROMISE_GLOBAL,
+];
 
 // --- Raised timeouts ---------------------------------------------------------
 
@@ -1438,7 +1609,7 @@ const plugin: Plugin = definePlugin({
     [REAL_TIME_WAIT_RULE]: {
       meta: {
         type: "problem",
-        schema: sleepOptionsSchema,
+        schema: realTimeWaitSchema,
         messages: {
           wait:
             "`{{pattern}}` waits on the real clock, so this test guesses how " +
@@ -1450,6 +1621,11 @@ const plugin: Plugin = definePlugin({
       },
       createOnce(context) {
         let lookup: WaitLookup = { context, importer: "", sleeps: [] };
+        let fakeTimerLookup: FakeTimerLookup = {
+          context,
+          importer: "",
+          installers: [],
+        };
         let sites: WaitSite[] = [];
         let fakeTimers = false;
         let comments: readonly SourceComment[] | null = null;
@@ -1474,25 +1650,23 @@ const plugin: Plugin = definePlugin({
 
         return {
           before() {
-            lookup = {
+            const { sleeps, fakeTimerInstallers } = readRealTimeWaitOptions({
+              raw: context.options.at(0),
+              cwd: context.cwd,
+            });
+            lookup = { context, importer: context.filename, sleeps };
+            fakeTimerLookup = {
               context,
               importer: context.filename,
-              sleeps: readSleepModules(REAL_TIME_WAIT_RULE, {
-                raw: context.options.at(0),
-                cwd: context.cwd,
-              }),
+              installers: fakeTimerInstallers,
             };
             sites = [];
             fakeTimers = false;
             comments = null;
-            return mentionsWait(
-              context.sourceCode.text,
-              WAIT_HINT,
-              lookup.sleeps,
-            );
+            return mentionsWait(context.sourceCode.text, WAIT_NAMES, sleeps);
           },
           CallExpression(node) {
-            fakeTimers ||= installsFakeTimers(context, node);
+            fakeTimers ||= installsFakeTimers(fakeTimerLookup, node);
             record(node);
           },
           NewExpression(node) {
@@ -1574,7 +1748,7 @@ const plugin: Plugin = definePlugin({
             comments = null;
             return mentionsWait(
               context.sourceCode.text,
-              POLL_HINT,
+              POLL_NAMES,
               lookup.sleeps,
             );
           },

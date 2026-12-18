@@ -30,6 +30,8 @@ const SOURCE_FOR_OUTPUT: ReadonlyMap<string, readonly string[]> = new Map([
 ]);
 
 const isPathSpecifier = (specifier: string): boolean =>
+  specifier === "." ||
+  specifier === ".." ||
   specifier.startsWith("./") ||
   specifier.startsWith("../") ||
   path.isAbsolute(specifier);
