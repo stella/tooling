@@ -17,6 +17,7 @@ export default defineConfig({
     "src/no-checkout-writes-in-tests.ts",
     "src/no-wall-clock-bound.ts",
     "src/no-object-shape-mutation.ts",
+    "src/no-vacuous-throw-assertion.ts",
   ],
   format: ["esm", "cjs"],
   dts: { generator: "oxc" },

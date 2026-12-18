@@ -97,5 +97,25 @@ export default library({
         ],
       },
     },
+    {
+      files: [
+        "packages/oxlint-plugin/fixtures/__tests__/no-disabled-tests-strict.fixture.ts",
+      ],
+      rules: {
+        "bun-test-hygiene/no-disabled-tests": ["error", { strict: true }],
+      },
+    },
+    {
+      files: [
+        "packages/oxlint-plugin/fixtures/__tests__/no-disabled-tests-env-gate.fixture.ts",
+        "packages/oxlint-plugin/fixtures/__tests__/no-disabled-tests-env-gate-imported-process.fixture.ts",
+      ],
+      rules: {
+        "bun-test-hygiene/no-disabled-tests": [
+          "error",
+          { strict: { envGates: ["FIXTURE_RUN_DATABASE_TESTS"] } },
+        ],
+      },
+    },
   ],
 });

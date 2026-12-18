@@ -179,6 +179,17 @@
         "default": "./dist/no-object-shape-mutation.cjs"
       },
       "default": "./dist/no-object-shape-mutation.mjs"
+    },
+    "./no-vacuous-throw-assertion": {
+      "import": {
+        "types": "./dist/no-vacuous-throw-assertion.d.mts",
+        "default": "./dist/no-vacuous-throw-assertion.mjs"
+      },
+      "require": {
+        "types": "./dist/no-vacuous-throw-assertion.d.cts",
+        "default": "./dist/no-vacuous-throw-assertion.cjs"
+      },
+      "default": "./dist/no-vacuous-throw-assertion.mjs"
     }
   },
   "publishConfig": {
@@ -191,7 +202,8 @@
   "devDependencies": {
     "@oxlint/plugins": "1.93.0",
     "@stll/typescript-config": "workspace:*",
-    "@types/node": "26.6.11"
+    "@types/node": "26.6.11",
+    "oxc-parser": "0.161.0"
   },
   "peerDependencies": {
     "@oxlint/plugins": ">=1.93.0 <2",
