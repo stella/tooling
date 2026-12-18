@@ -95,11 +95,21 @@
 //   not count, except an installation later in a loop around the wait,
 //   which the next pass runs under. It fails closed: a restoration in a
 //   nested block and installations in exclusive branches count as possibly
-//   leaving fake timers active.
+//   leaving fake timers active. A restoration is `jest.useRealTimers()`,
+//   `vi.useRealTimers()`, or a call to a helper the `realTimerHelpers` option
+//   names, resolved through its import (default `[{ module: "@stll/test-kit",
+//   name: "restoreRealTimers" }]`); a local function of the same name is none.
 
 import { type Plugin } from "@oxlint/plugins";
 
 import { definePlugin } from "./plugin.ts";
+import {
+  type ConfiguredExport,
+  includesExport,
+  moduleExportListSchema,
+  optionsRecord,
+  readModuleExportList,
+} from "./rule-options.ts";
 import {
   aliasInitializer,
   isTrustedGlobal,
@@ -175,8 +185,10 @@ const TEST_FRAMEWORK_MODULES = new Set([
 const FAKE_TIMER_OWNERS = new Set(["jest", "vi"]);
 const FAKE_TIMER_INSTALL = "useFakeTimers";
 const REAL_TIMER_RESTORE = "useRealTimers";
-// `restoreRealTimers()` from `@stll/test-kit`, matched by name.
-const REAL_TIMER_HELPER = "restoreRealTimers";
+const REAL_TIMER_HELPERS_OPTION = "realTimerHelpers";
+const DEFAULT_REAL_TIMER_HELPERS = [
+  { module: "@stll/test-kit", name: "restoreRealTimers" },
+];
 const RETRYING_QUERY = /^(?:waitFor|waitForElementToBeRemoved|findBy[A-Z].*)$/u;
 const FAKE_TIMER_PREFILTER = /useFakeTimers|waitFor|findBy/u;
 const LOOP_TYPES: ReadonlySet<string> = new Set([
@@ -1068,8 +1080,10 @@ const isProgram = (node: unknown): boolean =>
   isAstNode(node) && node.type === "Program";
 
 // The name a local binding is declared or referenced under, for matching a
-// module mock or spy with the calls on it. It never decides that a name is a
-// global or a framework export; trustedReference does.
+// module mock or spy with the calls on it, and a retrying query by its name
+// (a lookalike is reported too). It never decides that a name is a global, a
+// framework export or a real-timer helper; trustedReference and the helper's
+// import do.
 const bindingName = (node: unknown): string | null =>
   isIdentifier(node) ? node.name : null;
 
@@ -1381,6 +1395,22 @@ const timerFrameworkExport = (
     : null;
 };
 
+// The helpers that return to real timers, by import: a local function that
+// shares a helper's name restores nothing.
+const readRealTimerHelpers = (
+  raw: unknown,
+  cwd: string,
+): readonly ConfiguredExport[] => {
+  const label = "bun-test-hygiene/no-wait-for-under-fake-timers";
+  const value = optionsRecord(label, raw, [REAL_TIMER_HELPERS_OPTION])[
+    REAL_TIMER_HELPERS_OPTION
+  ];
+  return readModuleExportList(
+    { label: `${label}: \`${REAL_TIMER_HELPERS_OPTION}\``, cwd },
+    value === undefined ? DEFAULT_REAL_TIMER_HELPERS : value,
+  );
+};
+
 const plugin: Plugin = definePlugin({
   meta: { name: "bun-test-hygiene" },
   rules: {
@@ -1435,6 +1465,13 @@ const plugin: Plugin = definePlugin({
     "no-wait-for-under-fake-timers": {
       meta: {
         type: "problem",
+        schema: [
+          {
+            type: "object",
+            properties: { [REAL_TIMER_HELPERS_OPTION]: moduleExportListSchema },
+            additionalProperties: false,
+          },
+        ],
         messages: {
           fakeTimerWait:
             "Testing Library retries advance fake timers and can fire application timeouts. Drive the clock explicitly inside `act`, then assert synchronously.",
@@ -1447,6 +1484,7 @@ const plugin: Plugin = definePlugin({
         const hooks: { callback: AstNode; kind: HookExport }[] = [];
         const suiteCallbacks: AstNode[] = [];
         const ownerCallbacks: AstNode[] = [];
+        let realTimerHelpers: readonly ConfiguredExport[] = [];
 
         const startsBefore = (candidate: AstNode, node: AstNode) =>
           candidate.range[0] < node.range[0];
@@ -1508,6 +1546,10 @@ const plugin: Plugin = definePlugin({
             hooks.length = 0;
             suiteCallbacks.length = 0;
             ownerCallbacks.length = 0;
+            realTimerHelpers = readRealTimerHelpers(
+              context.options.at(0),
+              context.cwd,
+            );
             return FAKE_TIMER_PREFILTER.test(context.sourceCode.text);
           },
           CallExpression(node) {
@@ -1524,7 +1566,11 @@ const plugin: Plugin = definePlugin({
             }
             if (
               (property === REAL_TIMER_RESTORE && isTimerOwner) ||
-              calleeName === REAL_TIMER_HELPER
+              includesExport(
+                realTimerHelpers,
+                resolveImportedExpressionForEnforcement(context, node.callee),
+                context.filename,
+              )
             ) {
               realTimerCalls.push(node);
               return;

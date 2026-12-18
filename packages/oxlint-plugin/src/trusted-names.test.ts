@@ -12,8 +12,15 @@ import { parseSync } from "oxc-parser";
 // Functions of each rule that may still read names and resolve bindings. None
 // decides that a name is a global or a framework export.
 const OWNERS = {
-  // Spies and module mocks are matched by the name they are declared under.
+  // Spies, module mocks and retrying queries are matched by the name they
+  // are declared under; matching a query by name only reports more. Real
+  // timer helpers are matched by their import.
   "bun-test-hygiene.ts": ["bindingName"],
+  // Calls on `jest` and `vi` are matched by import or as globals.
+  "no-dropped-fake-timers.ts": [],
+  // Locals are followed to the values they are declared and assigned with;
+  // another module's exports are read by their declared names.
+  "no-direct-test-state.ts": ["localVariable", "configExportsOfFile"],
   // Loop counters and labels are matched by name; local functions,
   // parameters and destructured fixtures are followed to their declaration.
   "test-timing.ts": [

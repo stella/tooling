@@ -14,12 +14,13 @@ import {
   jest,
   test,
 } from "bun:test";
+import * as testKit from "@stll/test-kit";
+import { restoreRealTimers } from "@stll/test-kit";
 
 declare const waitFor: (check: () => boolean) => Promise<void>;
 declare const waitForElementToBeRemoved: (element: unknown) => Promise<void>;
 declare const act: (work: () => unknown) => Promise<void>;
 declare const helper: (work: () => Promise<void>) => Promise<void>;
-declare const restoreRealTimers: () => void;
 declare const view: {
   findByRole: (role: string) => Promise<unknown>;
   getByRole: (role: string) => unknown;
@@ -169,6 +170,26 @@ describe("accepts a wait after real timers are restored", () => {
     jest.useFakeTimers();
     restoreRealTimers();
     // expect-clean: bun-test-hygiene/no-wait-for-under-fake-timers
+    await waitFor(() => true);
+  });
+});
+
+describe("accepts the helper through a namespace import", () => {
+  test("real again", async () => {
+    jest.useFakeTimers();
+    testKit.restoreRealTimers();
+    // expect-clean: bun-test-hygiene/no-wait-for-under-fake-timers
+    await waitFor(() => true);
+  });
+});
+
+describe("does not let a local function named like the helper restore real timers", () => {
+  test("unsafe", async () => {
+    // oxlint-disable-next-line no-shadow -- a local named like the helper is the case under test
+    const restoreRealTimers = () => undefined;
+    jest.useFakeTimers();
+    restoreRealTimers();
+    // oxlint-disable-next-line bun-test-hygiene/no-wait-for-under-fake-timers
     await waitFor(() => true);
   });
 });

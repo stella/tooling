@@ -3,7 +3,7 @@
 // default.
 
 import type { RuleOptionsSchema } from "@oxlint/plugins";
-import { existsSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import path from "node:path";
 
 export type JsonSchema = Extract<RuleOptionsSchema, unknown[]>[number];
@@ -253,4 +253,53 @@ export const readNonNegativeInteger = (
     throw new Error(`${label} must be a non-negative integer.`);
   }
   return value;
+};
+
+export type PathKind = "file" | "directory";
+
+/**
+ * A path an option names, resolved against the directory oxlint runs in. It
+ * must name an existing `kind`: a typo would silently match nothing.
+ */
+export const readExistingPath = (
+  { label, cwd }: OptionScope,
+  value: string,
+  kind: PathKind,
+): string => {
+  const resolved = path.resolve(cwd, value);
+  const stats = statSync(resolved, { throwIfNoEntry: false });
+  const found = kind === "file" ? stats?.isFile() : stats?.isDirectory();
+  if (found !== true) {
+    throw new Error(
+      `${label}: "${value}" is not a ${kind} under ${cwd}. Give a path ` +
+        "relative to the directory oxlint runs in, or an absolute one.",
+    );
+  }
+  return resolved;
+};
+
+/** A list of existing paths of one kind, absolute. */
+export const readPathList = (
+  scope: OptionScope,
+  value: unknown,
+  kind: PathKind,
+): readonly string[] => {
+  if (value === undefined) {
+    return [];
+  }
+  if (!Array.isArray(value) || !value.every(isNonEmptyString)) {
+    throw new Error(`${scope.label} must be an array of non-empty strings.`);
+  }
+  return value.map((entry) => readExistingPath(scope, entry, kind));
+};
+
+/** Whether `file` lies inside `directory`, both absolute. */
+export const isPathInside = (directory: string, file: string): boolean => {
+  const relative = path.relative(directory, file);
+  return (
+    relative !== "" &&
+    relative !== ".." &&
+    !relative.startsWith(`..${path.sep}`) &&
+    !path.isAbsolute(relative)
+  );
 };
