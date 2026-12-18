@@ -101,19 +101,25 @@ import { type Plugin } from "@oxlint/plugins";
 
 import { definePlugin } from "./plugin.ts";
 import {
+  aliasInitializer,
+  isTrustedGlobal,
+  trustedGlobalName,
+} from "./trusted-names.ts";
+import {
   getPropertyName,
   isAstNode,
   isIdentifier,
   isIdentifierReference,
+  isSourceComment,
   isStringLiteral,
+  lineEndOf,
+  lineStartOf,
   memberPropertyName,
   resolveImportedExpressionForEnforcement,
-  resolveVariable,
-  stableInitializer,
   staticStringValue,
   unwrapExpression,
 } from "./utils.ts";
-import type { AstNode, ScopeContext } from "./utils.ts";
+import type { AstNode, ScopeContext, SourceComment } from "./utils.ts";
 
 const BUN_TEST_MODULE = "bun:test";
 const EXPECT_EXPORT = "expect";
@@ -396,49 +402,22 @@ type TrustedReference =
   | { type: typeof TRUSTED.global; globalName: string }
   | { type: typeof TRUSTED.bunTest; imported: string };
 
-// The one place a name is trusted: a global the file does not declare
-// (unresolved, or a built-in the scope analysis lists without a definition)
-// or a `bun:test` export. A local, parameter or other import with the same
-// name never is, so it cannot stand in for `process`, `Boolean` or `test`.
-// src/trusted-names.test.ts keeps every other trust decision out of this file.
+// A name is trusted as a global the file does not declare (see
+// trusted-names.ts) or as a `bun:test` export. A local, parameter or other
+// import with the same name never is, so it cannot stand in for `process`,
+// `Boolean` or `test`.
 const trustedReference = (
   context: ScopeContext,
   node: unknown,
 ): TrustedReference | null => {
-  const expression = unwrapExpression(node);
-  if (isIdentifierReference(expression)) {
-    const variable = resolveVariable(context, expression);
-    if (variable === null || variable.defs.length === 0) {
-      return { type: TRUSTED.global, globalName: expression.name };
-    }
+  const globalName = trustedGlobalName(context, node);
+  if (globalName !== null) {
+    return { type: TRUSTED.global, globalName };
   }
-  const binding = resolveImportedExpressionForEnforcement(context, expression);
+  const binding = resolveImportedExpressionForEnforcement(context, node);
   return binding?.source === BUN_TEST_MODULE
     ? { type: TRUSTED.bunTest, imported: binding.imported }
     : null;
-};
-
-const isTrustedGlobal = (
-  context: ScopeContext,
-  node: unknown,
-  name: string,
-): boolean => {
-  const reference = trustedReference(context, node);
-  return reference?.type === TRUSTED.global && reference.globalName === name;
-};
-
-// The initialiser of a never-reassigned local `node` names, to follow an alias
-// back to the trusted name it was built from.
-const aliasInitializer = (
-  context: ScopeContext,
-  node: unknown,
-): AstNode | null => {
-  const expression = unwrapExpression(node);
-  if (!isIdentifierReference(expression)) {
-    return null;
-  }
-  const variable = resolveVariable(context, expression);
-  return variable === null ? null : stableInitializer(variable);
 };
 
 // The `bun:test` registration a call performs, following the callee chain
@@ -507,16 +486,6 @@ const describeRegistration = ({
   modifiers,
 }: TestFunctionReference): string => [exportName, ...modifiers].join(".");
 
-type SourceComment = { range: [number, number]; value: string };
-
-const lineStartOf = (text: string, offset: number): number =>
-  text.lastIndexOf("\n", offset - 1) + 1;
-
-const lineEndOf = (text: string, offset: number): number => {
-  const end = text.indexOf("\n", offset);
-  return end === -1 ? text.length : end;
-};
-
 const isReasonComment = (comment: SourceComment): boolean =>
   !DIRECTIVE_COMMENT.test(comment.value) && HAS_LETTER.test(comment.value);
 
@@ -563,16 +532,6 @@ const hasReasonComment = ({ comments, node, text }: ReasonLookup): boolean => {
   }
   return false;
 };
-
-const isSourceComment = (value: unknown): value is SourceComment =>
-  typeof value === "object" &&
-  value !== null &&
-  "value" in value &&
-  typeof value.value === "string" &&
-  "range" in value &&
-  Array.isArray(value.range) &&
-  value.range.length === 2 &&
-  value.range.every((offset) => typeof offset === "number");
 
 // A title the rule can compare: a string literal or a template without
 // substitutions.

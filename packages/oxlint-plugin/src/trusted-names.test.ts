@@ -2,22 +2,28 @@ import { describe, expect, test } from "bun:test";
 import path from "node:path";
 import { parseSync } from "oxc-parser";
 
-// bun-test-hygiene trusts a few names (`process`, `undefined`, `Boolean`,
-// `globalThis`, test function roots) only when they are undeclared globals or
-// `bun:test` exports. `trustedReference` makes that decision; a name read
-// anywhere else could be shadowed by a local, a parameter or an import. This
-// check parses the rule source and fails on every other way to read an
-// identifier's name or resolve a binding.
+// The rules trust a few names (`process`, `undefined`, `Boolean`,
+// `globalThis`, `Promise`, `setTimeout`, `Bun`, test function roots) only
+// when they are undeclared globals or the right imports. trusted-names.ts
+// makes that decision; a name read anywhere else could be shadowed by a
+// local, a parameter or an import. This check parses each rule source and
+// fails on every other way to read an identifier's name or resolve a binding.
 
-// Functions that may read names and resolve bindings: the trust decision,
-// its name check, alias following, and the name of a local binding (spies and
-// module mocks are matched by the name they are declared under).
-const OWNERS = [
-  "trustedReference",
-  "isTrustedGlobal",
-  "aliasInitializer",
-  "bindingName",
-] as const;
+// Functions of each rule that may still read names and resolve bindings. None
+// decides that a name is a global or a framework export.
+const OWNERS = {
+  // Spies and module mocks are matched by the name they are declared under.
+  "bun-test-hygiene.ts": ["bindingName"],
+  // Loop counters and labels are matched by name; local functions,
+  // parameters and destructured fixtures are followed to their declaration.
+  "test-timing.ts": [
+    "bindingName",
+    "declaredBinding",
+    "localFunction",
+    "parameterPosition",
+  ],
+} as const satisfies Record<string, readonly string[]>;
+type RuleFile = keyof typeof OWNERS;
 
 // Binding resolution: only the owners may call these.
 const OWNER_ONLY = new Set([
@@ -28,8 +34,12 @@ const OWNER_ONLY = new Set([
 
 // The `./utils.ts` exports the rule may use, and why each is safe.
 const UTILS_WITHOUT_NAMES = new Set([
+  "EXPRESSION_WRAPPER_TYPES",
   "isAstNode",
+  "isSourceComment",
   "isStringLiteral",
+  "lineEndOf",
+  "lineStartOf",
   "staticStringValue",
   "unwrapExpression",
 ]);
@@ -124,7 +134,11 @@ const lineOf = (source: string, offset: number) =>
   source.slice(0, offset).split("\n").length;
 
 /** Every name read or binding lookup outside the owners. */
-const nameTrustViolations = (filename: string, source: string): Violation[] => {
+const nameTrustViolations = (
+  filename: string,
+  source: string,
+  owners: readonly string[],
+): Violation[] => {
   const violations: Violation[] = [];
   const report = (node: Node, shape: string) =>
     violations.push({ line: lineOf(source, node.start), shape });
@@ -156,7 +170,7 @@ const nameTrustViolations = (filename: string, source: string): Violation[] => {
   });
   walk(program, (node, ancestors) => {
     const owner = topLevelName(ancestors);
-    if (owner !== null && OWNERS.some((name) => name === owner)) return;
+    if (owner !== null && owners.includes(owner)) return;
     const parent = ancestors.at(-1);
     if (ancestors.some((ancestor) => ancestor.type === "ImportDeclaration"))
       return;
@@ -239,15 +253,19 @@ const utilsNameReaders = (source: string): Set<string> => {
   return readers;
 };
 
+const RULE_FILES = Object.keys(OWNERS).filter(
+  (file): file is RuleFile => file in OWNERS,
+);
+
 describe("names the rules trust", () => {
-  test("bun-test-hygiene reads names only through the owners", async () => {
-    expect(
-      nameTrustViolations(
-        "bun-test-hygiene.ts",
-        await sourceOf("bun-test-hygiene.ts"),
-      ),
-    ).toEqual([]);
-  });
+  test.each(RULE_FILES)(
+    "%s reads names only through the owners",
+    async (file) => {
+      expect(
+        nameTrustViolations(file, await sourceOf(file), OWNERS[file]),
+      ).toEqual([]);
+    },
+  );
 
   test("the utils it may use without review read no names", async () => {
     const readers = utilsNameReaders(await sourceOf("utils.ts"));
@@ -267,7 +285,7 @@ describe("names the rules trust", () => {
         line.includes("// evasion:") ? [index + 2] : [],
       );
     const reported = new Set(
-      nameTrustViolations("evasions.ts", source).map(({ line }) => line),
+      nameTrustViolations("evasions.ts", source, []).map(({ line }) => line),
     );
     expect(expected.length).toBeGreaterThan(10);
     expect(expected.filter((line) => !reported.has(line))).toEqual([]);

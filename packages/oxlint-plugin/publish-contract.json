@@ -112,16 +112,16 @@
         },
         "default": "./dist/no-wall-clock-in-tests.mjs"
       },
-      "./no-real-timer-waits-in-tests": {
+      "./test-timing": {
         "import": {
-          "types": "./dist/no-real-timer-waits-in-tests.d.mts",
-          "default": "./dist/no-real-timer-waits-in-tests.mjs"
+          "types": "./dist/test-timing.d.mts",
+          "default": "./dist/test-timing.mjs"
         },
         "require": {
-          "types": "./dist/no-real-timer-waits-in-tests.d.cts",
-          "default": "./dist/no-real-timer-waits-in-tests.cjs"
+          "types": "./dist/test-timing.d.cts",
+          "default": "./dist/test-timing.cjs"
         },
-        "default": "./dist/no-real-timer-waits-in-tests.mjs"
+        "default": "./dist/test-timing.mjs"
       },
       "./no-unseeded-random-in-tests": {
         "import": {

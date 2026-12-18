@@ -36,6 +36,26 @@ export const isIdentifier = (
   return name === undefined || node.name === name;
 };
 
+export type SourceComment = { range: [number, number]; value: string };
+
+export const isSourceComment = (value: unknown): value is SourceComment =>
+  typeof value === "object" &&
+  value !== null &&
+  "value" in value &&
+  typeof value.value === "string" &&
+  "range" in value &&
+  Array.isArray(value.range) &&
+  value.range.length === 2 &&
+  value.range.every((offset) => typeof offset === "number");
+
+export const lineStartOf = (text: string, offset: number): number =>
+  text.lastIndexOf("\n", offset - 1) + 1;
+
+export const lineEndOf = (text: string, offset: number): number => {
+  const end = text.indexOf("\n", offset);
+  return end === -1 ? text.length : end;
+};
+
 export const isStringLiteral = (
   node: unknown,
 ): node is AstNode & { type: "Literal"; value: string } =>
