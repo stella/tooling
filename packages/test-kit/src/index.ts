@@ -52,3 +52,7 @@ export {
   isTransientLoopbackReset,
   retryLoopbackRequest,
 } from "./retry-loopback.ts";
+export {
+  EVENT_LOOP_BLOCKED_MARKER,
+  TEST_EVENT_LOOP_BLOCK_LIMIT_ENV,
+} from "./watchdog-policy.ts";

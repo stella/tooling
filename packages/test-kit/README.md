@@ -18,6 +18,8 @@ bun add -d @stll/test-kit
 | Wait for state without an event (a row, a file)    | `waitFor(probe, { description })`                                                   | a hand-written poll loop                                     |
 | A deadline that only catches hangs                 | `settledWithin(promise, { description })`                                           | `Promise.race` with a short timer as an assertion            |
 | A long test's own budget                           | the CI command's `bun test --timeout`; per phase, `settledWithin` with `timeoutMs`  | a per-test timeout sized from one workstation run            |
+| A work budget that holds on a busy machine         | `createCpuBudget({ limitMs, hangAfterMs })` from `@stll/test-kit/budget`            | a `Date.now()` deadline for "run as many cases as fit"       |
+| A test that never yields fails, and says which     | preload `@stll/test-kit/watchdog` first                                             | a job timeout that cancels the run without a name            |
 | A private directory per test                       | `useTestTmpDir()`, `withTestTmpDir()`, `await using dir = await createTestTmpDir()` | `mkdtemp(tmpdir())` and manual cleanup                       |
 | No outbound network                                | preload `@stll/test-kit/forbid-network`, or `installNetworkGuard()`                 | relying on the CI network                                    |
 | No inherited proxy settings during a network guard | `installNetworkGuard()` hides and later restores proxy environment variables        | treating sandbox proxy settings as test network access       |
@@ -65,6 +67,42 @@ quiet run, so:
 - Split a long test into phases and give each a hang guard with
   `settledWithin(phase, { description, timeoutMs })`, so a stuck run says
   which phase hung instead of hitting the test's total.
+
+## CPU budgets
+
+A loop that runs "as many cases as fit in N seconds" on a wall clock fails
+when the machine is busy: while other processes hold the cores, each case
+takes longer, so fewer fit and the run reports a shortfall that is not in the
+code. `createCpuBudget({ limitMs, hangAfterMs })` from
+`@stll/test-kit/budget` counts the CPU time this process spends instead
+(`process.cpuUsage()`, every thread), so the same work fits on a quiet laptop
+and on a loaded runner.
+
+`check()` returns `running` (with `remainingMs`), `spent`, or `hung`. Waiting
+spends no CPU, so a stuck run never spends its budget; `hangAfterMs`, on the
+monotonic clock, reports it as `hung` instead. Keep `hangAfterMs` below the
+test's own timeout so the hang is reported rather than cut off. Work done in a
+child process is not this process's CPU time: pass the child's
+`resourceUsage()` to `chargeChild` once it has exited.
+
+## Event-loop watchdog
+
+`bun test`'s per-test timeout is a timer on the test's own event loop, so a
+test that never yields (an endless synchronous loop, a blocking native call)
+is never interrupted. Preload the watchdog first:
+
+```toml
+[test]
+preload = ["@stll/test-kit/watchdog"]
+```
+
+A worker thread pings the event loop each second. Once no ping has been
+answered for 60 s, it kills the test process and every process it spawned,
+and prints a line starting with `EVENT_LOOP_BLOCKED_MARKER`
+(`Test event loop blocked:`) that names the file of the last test that
+started. Fake timers cannot silence it, and it stays off under `--inspect`.
+`STLL_TEST_EVENT_LOOP_BLOCK_LIMIT_MS` can lower the limit (to no less than
+1 s), never raise it.
 
 ## Rejections
 

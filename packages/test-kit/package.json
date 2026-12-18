@@ -21,7 +21,9 @@
   ],
   "type": "module",
   "sideEffects": [
-    "./dist/forbid-network.mjs"
+    "./dist/forbid-network.mjs",
+    "./dist/watchdog.mjs",
+    "./dist/watchdog-worker.mjs"
   ],
   "main": "dist/index.mjs",
   "types": "dist/index.d.mts",
@@ -29,6 +31,10 @@
     ".": {
       "types": "./dist/index.d.mts",
       "default": "./dist/index.mjs"
+    },
+    "./budget": {
+      "types": "./dist/budget.d.mts",
+      "default": "./dist/budget.mjs"
     },
     "./db": {
       "types": "./dist/db-clock.d.mts",
@@ -41,6 +47,10 @@
     "./retry-loopback": {
       "types": "./dist/retry-loopback.d.mts",
       "default": "./dist/retry-loopback.mjs"
+    },
+    "./watchdog": {
+      "types": "./dist/watchdog.d.mts",
+      "default": "./dist/watchdog.mjs"
     }
   },
   "publishConfig": {
