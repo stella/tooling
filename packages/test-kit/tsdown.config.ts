@@ -6,6 +6,7 @@ export default defineConfig({
     "src/index.ts",
     "src/budget.ts",
     "src/db-clock.ts",
+    "src/dom.ts",
     "src/env-write-guard.ts",
     "src/forbid-network.ts",
     "src/preload.ts",

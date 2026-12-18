@@ -4,8 +4,9 @@ Hermetic, deterministic test primitives. A test built from these does not
 depend on how fast the machine is, what time it is, which files a previous
 run left behind, or whether the internet is reachable.
 
-The kit runs under Bun's test runner (`bun test`). `drizzle-orm` is an optional
-peer dependency, needed only by `@stll/test-kit/db`.
+The kit runs under Bun's test runner (`bun test`). Its peer dependencies are
+optional: `drizzle-orm` is needed only by `@stll/test-kit/db`, and
+`@happy-dom/global-registrator` and `react-dom` only by `@stll/test-kit/dom`.
 
 ```sh
 bun add -d @stll/test-kit
@@ -24,6 +25,7 @@ bun add -d @stll/test-kit
 | No outbound network                                | preload `@stll/test-kit/forbid-network`, or `installNetworkGuard()`                 | relying on the CI network                                    |
 | No inherited proxy settings during a network guard | `installNetworkGuard()` hides and later restores proxy environment variables        | treating sandbox proxy settings as test network access       |
 | Database timestamps compared with `now()`          | `dbClock.ago(ms)` / `dbClock.fromNow(ms)` from `@stll/test-kit/db`                  | `new Date(Date.now() - ms)` written into a column            |
+| React work finished before the DOM goes away       | `afterAll(unregisterDomEnvironment)` from `@stll/test-kit/dom`                      | `GlobalRegistrator.unregister()` with effects still queued   |
 | Repeatable random data                             | `createSeededRandom(testSeed())`                                                    | `Math.random()`                                              |
 | Timer-driven behavior, restored however it ends    | `using timers = useFakeTimers()`                                                    | `jest.useFakeTimers()` with a hand-written restore           |
 | Environment and configuration a test changes       | `createTestState()` from `@stll/test-kit/test-state`                                | saving and restoring `process.env` by hand                   |
@@ -157,6 +159,27 @@ instead fails the test with the resolved value in the message. Unlike
 Postgres compares rows with its own `now()`. A JavaScript timestamp written
 into a column that the code compares with `now()` mixes two clocks.
 `dbClock` builds those values from the database clock instead.
+
+## DOM teardown
+
+React schedules passive effects for commits outside `act()` (a popup opening
+on its own timer, say) in its own scheduler, and that work reads `window` when
+it runs. Removing the happy-dom globals first turns it into a failure in
+whichever test runs next. `unregisterDomEnvironment()` from
+`@stll/test-kit/dom` runs every task React has queued, and every task that
+work queues, before it unregisters the globals:
+
+```ts
+import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { afterAll, beforeAll } from "bun:test";
+
+import { unregisterDomEnvironment } from "@stll/test-kit/dom";
+
+beforeAll(() => GlobalRegistrator.register());
+afterAll(unregisterDomEnvironment);
+```
+
+`drainReactScheduler()` runs the same drain without touching the globals.
 
 ## Seeded randomness
 

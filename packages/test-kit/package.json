@@ -42,6 +42,10 @@
       "types": "./dist/db-clock.d.mts",
       "default": "./dist/db-clock.mjs"
     },
+    "./dom": {
+      "types": "./dist/dom.d.mts",
+      "default": "./dist/dom.mjs"
+    },
     "./env-write-guard": {
       "types": "./dist/env-write-guard.d.mts",
       "default": "./dist/env-write-guard.mjs"
@@ -85,14 +89,25 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.6.1",
+    "@happy-dom/global-registrator": "21.0.4",
     "@stll/typescript-config": "workspace:*",
-    "drizzle-orm": "1.0.0-rc.5"
+    "drizzle-orm": "1.0.0-rc.5",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   },
   "peerDependencies": {
-    "drizzle-orm": ">=1.0.0-rc.4 <2"
+    "@happy-dom/global-registrator": "^21.0.0",
+    "drizzle-orm": ">=1.0.0-rc.4 <2",
+    "react-dom": "^19.0.0"
   },
   "peerDependenciesMeta": {
+    "@happy-dom/global-registrator": {
+      "optional": true
+    },
     "drizzle-orm": {
+      "optional": true
+    },
+    "react-dom": {
       "optional": true
     }
   }
