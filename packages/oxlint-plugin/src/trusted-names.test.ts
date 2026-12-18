@@ -21,6 +21,9 @@ const OWNERS = {
   // Locals are followed to the values they are declared and assigned with;
   // another module's exports are read by their declared names.
   "no-direct-test-state.ts": ["localVariable", "configExportsOfFile"],
+  // Locals are followed to the values written to them; a declaration's
+  // pattern is matched to its binding by node, not by name.
+  "no-wall-clock-bound.ts": ["globalPaths", "writtenValues"],
   // Loop counters and labels are matched by name; local functions,
   // parameters and destructured fixtures are followed to their declaration.
   "test-timing.ts": [

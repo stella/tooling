@@ -1,7 +1,10 @@
 import { expect as assert } from "bun:test";
+import { performance as hooks } from "node:perf_hooks";
 import { setTimeout as timerDelay } from "node:timers/promises";
 
 import { delay, sleep } from "@stll/test-kit";
+import { Temporal as Unlisted } from "@fixture/time";
+import { Temporal } from "temporal-polyfill";
 
 declare const closed: { promise: Promise<void> };
 declare const reservation: Promise<void>;
@@ -12,6 +15,10 @@ declare const lockTimeoutMs: number;
 declare const extract: (text: string) => void;
 declare const text: string;
 declare const run: () => void;
+declare const data: { recordedAt: string; expiresAt: string };
+declare const cooldownUntil: number;
+declare const issuedAt: number;
+declare const count: number;
 
 const inheritedMatcherNames = () => {
   // expect-clean: no-wall-clock-bound/no-wall-clock-bound
@@ -26,11 +33,12 @@ const inheritedMatcherNames = () => {
   const started = performance.now();
   // oxlint-disable-next-line no-wall-clock-in-tests/no-wall-clock-in-tests -- fixture
   const elapsed = performance.now() - started;
-  // oxlint-disable-next-line no-wall-clock-bound/no-wall-clock-bound -- fixture
+  // Only ordering matchers check a measured time.
+  // expect-clean: no-wall-clock-bound/no-wall-clock-bound
   expect(elapsed).toString();
-  // oxlint-disable-next-line no-wall-clock-bound/no-wall-clock-bound -- fixture
+  // expect-clean: no-wall-clock-bound/no-wall-clock-bound
   expect(elapsed).constructor();
-  // oxlint-disable-next-line no-wall-clock-bound/no-wall-clock-bound -- fixture
+  // expect-clean: no-wall-clock-bound/no-wall-clock-bound
   expect(elapsed).hasOwnProperty("x");
 };
 
@@ -115,7 +123,8 @@ const relativeMeasurements = () => {
   const relativeBound = baselineElapsed * 2;
   // oxlint-disable-next-line no-wall-clock-bound/no-wall-clock-bound -- fixture
   expect(elapsed).toBeLessThan(relativeBound);
-  // oxlint-disable-next-line no-wall-clock-bound/no-wall-clock-bound -- fixture
+  // An unknown matcher is not an ordering matcher.
+  // expect-clean: no-wall-clock-bound/no-wall-clock-bound
   expect(elapsed).toUseCustomBound(baselineElapsed);
 
   // oxlint-disable-next-line no-wall-clock-in-tests/no-wall-clock-in-tests -- fixture
@@ -130,7 +139,8 @@ const relativeMeasurements = () => {
   // oxlint-disable-next-line no-wall-clock-in-tests/no-wall-clock-in-tests -- fixture
   const large = performance.now();
   const largeElapsed = large - largeStart;
-  // oxlint-disable-next-line no-wall-clock-bound/no-wall-clock-bound -- fixture
+  // Two instants scaled by a constant compare no elapsed time.
+  // expect-clean: no-wall-clock-bound/no-wall-clock-bound
   expect(large).toBeLessThan(small * 10);
   // oxlint-disable-next-line no-wall-clock-bound/no-wall-clock-bound -- fixture
   expect(largeElapsed).toBeLessThan(smallElapsed * 10);
@@ -140,10 +150,18 @@ const relativeMeasurements = () => {
 
 const otherClocks = () => {
   const nanoseconds = Bun.nanoseconds() - 0;
-  // oxlint-disable-next-line no-wall-clock-bound/no-wall-clock-bound -- fixture
+  // A single clock read against a constant measures nothing.
+  // expect-clean: no-wall-clock-bound/no-wall-clock-bound
   expect(nanoseconds).toBeGreaterThan(1);
-  // oxlint-disable-next-line no-wall-clock-bound/no-wall-clock-bound -- fixture
+  // expect-clean: no-wall-clock-bound/no-wall-clock-bound
   expect(process.hrtime.bigint() - 0n).toBeWithin(0n, 10n);
+
+  const nanoStart = Bun.nanoseconds();
+  // oxlint-disable-next-line no-wall-clock-bound/no-wall-clock-bound -- fixture
+  expect(Bun.nanoseconds() - nanoStart).toBeLessThan(1e9);
+  const hrStart = process.hrtime.bigint();
+  // oxlint-disable-next-line no-wall-clock-bound/no-wall-clock-bound -- fixture
+  expect(process.hrtime.bigint() - hrStart).toBeLessThan(10n);
 };
 
 const nonReferenceIdentifierCollisions = () => {
@@ -160,7 +178,8 @@ const nonReferenceIdentifierCollisions = () => {
   // expect-clean: no-wall-clock-bound/no-wall-clock-bound
   // oxlint-disable-next-line typescript/dot-notation -- fixture verifies a string-key lookup
   expect(result["elapsed"]).toBe(1);
-  // oxlint-disable-next-line no-wall-clock-bound/no-wall-clock-bound -- fixture
+  // Equality matchers do not bound a measured time.
+  // expect-clean: no-wall-clock-bound/no-wall-clock-bound
   expect(result[elapsed]).toBeUndefined();
 };
 
@@ -172,7 +191,8 @@ expect(lockTimeoutMs).toBeLessThanOrEqual(statementTimeoutMs);
 const races = async () => {
   // oxlint-disable-next-line no-wall-clock-in-tests/no-wall-clock-in-tests -- fixture
   const elapsed = Date.now();
-  // oxlint-disable-next-line no-wall-clock-bound/no-wall-clock-bound -- fixture
+  // A clock read in a matcher that is not an ordering one.
+  // expect-clean: no-wall-clock-bound/no-wall-clock-bound
   expect(elapsed).race(1);
   // oxlint-disable-next-line no-wall-clock-bound/no-wall-clock-bound, test-timing/no-real-time-wait -- fixture
   await Promise.race([closed.promise, Bun.sleep(200)]);
@@ -219,6 +239,92 @@ const matcherArguments = () => {
   expect(limit).toBeGreaterThan(500);
 };
 
+const clockAliases = () => {
+  // oxlint-disable-next-line typescript/unbound-method -- fixture: a destructured clock reader
+  const { now: read } = globalThis.performance;
+  const started = read();
+  const elapsed = read() - started;
+  // oxlint-disable-next-line no-wall-clock-bound/no-wall-clock-bound -- fixture
+  expect(elapsed / 1000).toBeLessThan(1);
+  // oxlint-disable-next-line no-wall-clock-bound/no-wall-clock-bound -- fixture
+  expect(hooks.now() - started).toBeLessThan(100);
+  // oxlint-disable-next-line no-wall-clock-bound/no-wall-clock-bound -- fixture
+  expect.soft(Temporal.Now.instant().epochMilliseconds - started).toBeLessThan(
+    100,
+  );
+  // oxlint-disable-next-line no-wall-clock-bound/no-wall-clock-bound -- fixture
+  expect(Math.max(elapsed, 1)).toBeLessThan(5);
+};
+
+const booleanComparisons = () => {
+  // oxlint-disable-next-line no-wall-clock-in-tests/no-wall-clock-in-tests -- fixture
+  const started = Date.now();
+  // oxlint-disable-next-line no-wall-clock-in-tests/no-wall-clock-in-tests -- fixture
+  const elapsed = Date.now() - started;
+  // oxlint-disable-next-line no-wall-clock-bound/no-wall-clock-bound -- fixture
+  expect(elapsed < 100).toBe(true);
+  // expect-clean: no-wall-clock-bound/no-wall-clock-bound
+  expect(count < 100).toBe(true);
+};
+
+const storedDates = () => {
+  const NINETY_DAYS = 90 * 86_400_000;
+  // oxlint-disable-next-line no-wall-clock-bound/no-wall-clock-bound, no-wall-clock-in-tests/no-wall-clock-in-tests -- fixture
+  expect(Date.now() - Date.parse(data.recordedAt)).toBeLessThan(NINETY_DAYS);
+  // oxlint-disable-next-line no-wall-clock-bound/no-wall-clock-bound, no-wall-clock-in-tests/no-wall-clock-in-tests -- fixture
+  expect(Date.now()).toBeLessThan(Date.parse(data.recordedAt) + NINETY_DAYS);
+  // expect-clean: no-wall-clock-bound/no-wall-clock-bound
+  expect(Date.parse(data.expiresAt) - Date.parse(data.recordedAt)).toBeGreaterThan(0);
+};
+
+const afterNow = () => {
+  // oxlint-disable-next-line no-wall-clock-bound/no-wall-clock-bound, no-wall-clock-in-tests/no-wall-clock-in-tests -- fixture
+  expect(cooldownUntil).toBeGreaterThan(Date.now());
+  // oxlint-disable-next-line no-wall-clock-bound/no-wall-clock-bound -- fixture
+  expect(cooldownUntil).toBeGreaterThan(Temporal.Now.instant().epochMilliseconds);
+  // A Temporal from a module outside `temporalModules` is not the clock.
+  // expect-clean: no-wall-clock-bound/no-wall-clock-bound
+  expect(cooldownUntil).toBeGreaterThan(Unlisted.Now.instant().epochMilliseconds);
+  // oxlint-disable-next-line no-wall-clock-in-tests/no-wall-clock-in-tests -- fixture
+  const before = Date.now();
+  // An instant captured before the work is the deterministic form.
+  // expect-clean: no-wall-clock-bound/no-wall-clock-bound
+  expect(issuedAt).toBeGreaterThanOrEqual(before);
+  // expect-clean: no-wall-clock-bound/no-wall-clock-bound
+  // oxlint-disable-next-line no-wall-clock-in-tests/no-wall-clock-in-tests -- fixture
+  expect(cooldownUntil).toBeLessThan(Date.now());
+};
+
+const ratios = () => {
+  // oxlint-disable-next-line no-wall-clock-in-tests/no-wall-clock-in-tests -- fixture
+  const started = performance.now();
+  // oxlint-disable-next-line no-wall-clock-in-tests/no-wall-clock-in-tests -- fixture
+  const first = performance.now() - started;
+  // oxlint-disable-next-line no-wall-clock-in-tests/no-wall-clock-in-tests -- fixture
+  const second = performance.now() - started;
+  // oxlint-disable-next-line no-wall-clock-bound/no-wall-clock-bound -- fixture
+  const slowdown = second / first;
+  // expect-clean: no-wall-clock-bound/no-wall-clock-bound
+  const perItem = first / 1000;
+  return [slowdown, perItem];
+};
+
+const measured = async (work: () => Promise<void>) => {
+  // oxlint-disable-next-line no-wall-clock-in-tests/no-wall-clock-in-tests -- fixture
+  const started = performance.now();
+  await work();
+  // oxlint-disable-next-line no-wall-clock-in-tests/no-wall-clock-in-tests -- fixture
+  return { statements: 3, elapsedMs: performance.now() - started };
+};
+
+const elapsedProperties = async () => {
+  const result = await measured(() => reservation);
+  // oxlint-disable-next-line no-wall-clock-bound/no-wall-clock-bound -- fixture
+  expect(result.elapsedMs).toBeLessThan(1500);
+  // expect-clean: no-wall-clock-bound/no-wall-clock-bound
+  expect(result.statements).toBeLessThanOrEqual(15);
+};
+
 void directMeasurement;
 void inheritedMatcherNames;
 void boundMeasurement;
@@ -228,3 +334,9 @@ void otherClocks;
 void nonReferenceIdentifierCollisions;
 void races;
 void matcherArguments;
+void clockAliases;
+void booleanComparisons;
+void storedDates;
+void afterNow;
+void ratios;
+void elapsedProperties;

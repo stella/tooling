@@ -189,6 +189,22 @@ export default library({
       rules: { "test-timing/no-real-time-wait": "error" },
     },
     {
+      files: [
+        "packages/oxlint-plugin/fixtures/__tests__/no-wall-clock-bound-temporal-modules.fixture.ts",
+      ],
+      rules: {
+        "no-wall-clock-bound/no-wall-clock-bound": [
+          "error",
+          {
+            temporalModules: [
+              "@fixture/time",
+              "./packages/oxlint-plugin/fixtures/no-wall-clock-bound-time",
+            ],
+          },
+        ],
+      },
+    },
+    {
       files: [`${TEST_TIMING_FIXTURES}/real-time-wait*.fixture.ts`],
       rules: {
         "test-timing/no-real-time-wait": [
