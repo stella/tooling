@@ -685,10 +685,11 @@ stat() {
   else fail 'Unexpected stat target'; fi
 }
 runuser() {
-  if [[ "$#" == 13 && "${"${10}"}" == "$BUN_DIR/bun" ]]; then
+  if [[ "$#" == 13 ]]; then
     [[ "$1" == -u && "$2" == "$OUTPUT_USER" && "$3" == -- && "$4" == env && "$5" == HOME=/ && "$6" == XDG_CONFIG_HOME=/ && "$PWD" == / ]] || fail 'Registry inspection must run as the caller outside the project'
-    shift 3
-    env "$2" "$3" "$4" "$5" "$6" "$TEST_BUN" "$8" "$9" "${"${10}"}"
+    shift 4
+    [[ "$6" == "$BUN_DIR/bun" && "$7" == --no-env-file && "$8" == -e ]] || fail 'Registry inspection must use pinned Bun'
+    env "$1" "$2" "$3" "$4" "$5" "$TEST_BUN" "$7" "$8" "$9"
     return
   fi
   [[ "$#" == 11 && "$1" == -u && "$2" == "$OUTPUT_USER" && "$3" == -- && "$4" == env ]] || fail 'Dependencies do not run as the caller'
