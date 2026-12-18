@@ -295,6 +295,10 @@ export const changedLinesScopeAllows = ({
   if (scope.alwaysEnforce.some((prefix) => isInsidePrefix(relative, prefix)))
     return true;
   const envBase = env.STLL_LINT_BASE;
+  if (envBase?.startsWith("-") === true)
+    throw new Error(
+      `STLL_LINT_BASE must be a git ref, not starting with "-" (got ${JSON.stringify(envBase)}).`,
+    );
   const base = envBase !== undefined && envBase !== "" ? envBase : scope.base;
   if (base === undefined)
     throw new Error(

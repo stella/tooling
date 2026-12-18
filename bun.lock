@@ -69,11 +69,13 @@
       "bin": {
         "stll-lint-baseline": "./dist/baseline-cli.mjs",
       },
+      "dependencies": {
+        "oxc-parser": "0.161.0",
+      },
       "devDependencies": {
         "@oxlint/plugins": "1.93.0",
         "@stll/typescript-config": "workspace:*",
         "@types/node": "26.6.11",
-        "oxc-parser": "0.161.0",
       },
       "peerDependencies": {
         "@oxlint/plugins": ">=1.93.0 <2",

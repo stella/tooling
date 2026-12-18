@@ -866,7 +866,8 @@ const WAIT_NAMES: readonly string[] = [
 ];
 
 // A default export is called under the name its import gives it, so any
-// default import may bring in a default-exported sleep helper.
+// default import may bring in a default-exported sleep helper; the other
+// spellings (`import { default as nap }`, `helpers.default`) name it.
 const DEFAULT_IMPORT = /\bimport\s+[\p{L}_$][\p{L}\p{N}_$]*\s*(?:,|from\b)/u;
 
 // The prefilter of a wait rule: whether the file text can hold a wait. A
@@ -880,7 +881,7 @@ const mentionsWait = (
   names.some((name) => text.includes(name)) ||
   sleeps.some(({ imported }) =>
     imported === DEFAULT_EXPORT
-      ? DEFAULT_IMPORT.test(text)
+      ? DEFAULT_IMPORT.test(text) || text.includes(DEFAULT_EXPORT)
       : text.includes(imported),
   );
 

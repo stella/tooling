@@ -8,6 +8,7 @@
 //   whitespace (a new row's reason always does), so every increase carries a
 //   stated reason in the same diff. The base rows come from the baseline the
 //   merge base's own config names, so moving the file keeps its history.
+//   Both configs are read without running them (see config-baseline.ts).
 // - Every row's rule runs on its file. The check lints the baseline's files
 //   with the repository's oxlint config while the plugin reports a probe per
 //   rule and file (see BASELINE_PROBE_ENV), so overrides, ignores and nested
@@ -15,18 +16,17 @@
 //   starts on its file can neither fail nor go stale, so it fails here.
 
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
 
 import {
   BASELINE_PROBE_ENV,
   BASELINE_PROBE_MESSAGE,
   parseBaselineRows,
-  readBaselineSetting,
 } from "./baseline.ts";
 import { git, runGit } from "./changed-lines.ts";
+import { readConfiguredBaseline } from "./config-baseline.ts";
 import { isRecord } from "./rule-options.ts";
 
 const USAGE =
@@ -137,33 +137,6 @@ const rowKey = (rule: string, file: string) => `${rule}\0${file}`;
 const normalizeReason = (reason: string) =>
   reason.trim().replaceAll(/\s+/gu, " ");
 
-const settingsOf = (loaded: unknown) =>
-  isRecord(loaded) ? loaded.settings : undefined;
-
-// A TypeScript or JavaScript config is a module, so the merge base's version
-// is loaded from a sibling of the current one: its relative and package
-// imports resolve as they do there.
-const loadBaseConfig = async (
-  root: string,
-  file: string,
-  text: string,
-): Promise<unknown> => {
-  if (file.endsWith(".json"))
-    return parseJson(`${file} at the merge base`, text);
-  const extension = path.extname(file);
-  const sibling = path.join(
-    root,
-    path.dirname(file),
-    `.stll-lint-baseline-${process.pid}${extension}`,
-  );
-  writeFileSync(sibling, text);
-  try {
-    return (await import(pathToFileURL(sibling).href)).default;
-  } finally {
-    rmSync(sibling, { force: true });
-  }
-};
-
 type BaseRowsOptions = {
   root: string;
   base: string;
@@ -171,14 +144,11 @@ type BaseRowsOptions = {
   config: ConfigFile | undefined;
 };
 
-// Rows of the baseline the merge base's config names. A merge base with no
-// config or no baseline setting has no rows (the diff adopts the baseline);
-// a setting whose file is missing or unreadable there fails the check.
-const baseRows = async ({
-  root,
-  base,
-  config,
-}: BaseRowsOptions): Promise<BaseRows> => {
+// Rows of the baseline the merge base's config names. The merge base adopts
+// nothing only when none of its configs names a baseline; a config the run
+// reads that is missing or silent there while another names one, and a
+// named baseline missing there, fail the check.
+const baseRows = ({ root, base, config }: BaseRowsOptions): BaseRows => {
   const merged = runGit(root, ["merge-base", base, "HEAD"]);
   if (merged.type === "failed")
     throw new Error(
@@ -187,22 +157,29 @@ const baseRows = async ({
   const mergeBase = merged.stdout.trim();
   const exists = (file: string) =>
     runGit(root, ["cat-file", "-e", `${mergeBase}:${file}`]).type === "ok";
-  const baseConfig =
+  // Named as git names it, `<merge base>:<path>`, so the extension stays last.
+  const settingAt = (file: string) =>
+    readConfiguredBaseline(
+      `${mergeBase}:${file}`,
+      git(root, ["show", `${mergeBase}:${file}`]),
+    );
+  const primary =
     config === undefined ? CONFIG_NAMES.find(exists) : config.relative;
-  if (baseConfig === undefined || !exists(baseConfig)) return new Map();
-  const source = readBaselineSetting(
-    settingsOf(
-      await loadBaseConfig(
-        root,
-        baseConfig,
-        git(root, ["show", `${mergeBase}:${baseConfig}`]),
-      ),
-    ),
-  );
-  if (source === undefined) return new Map();
+  const source =
+    primary !== undefined && exists(primary) ? settingAt(primary) : undefined;
+  if (source === undefined) {
+    const named = [...new Set([...CONFIG_NAMES, ...(primary ? [primary] : [])])]
+      .filter((file) => file !== primary && exists(file))
+      .filter((file) => settingAt(file) !== undefined);
+    if (named.length > 0)
+      throw new Error(
+        `At the merge base, ${named.join(", ")} names a baseline but ${primary ?? "no config"} does not, so increases cannot be checked. Keep settings.stll.baseline in the config the check reads, or land the move without raising rows.`,
+      );
+    return new Map();
+  }
   if (!exists(source))
     throw new Error(
-      `${baseConfig} at the merge base names the baseline ${source}, which does not exist there, so increases cannot be checked against it.`,
+      `${primary} at the merge base names the baseline ${source}, which does not exist there, so increases cannot be checked against it.`,
     );
   const rows = parseBaselineRows({
     source: `${source} at ${base}`,
@@ -244,12 +221,12 @@ const configFile = (root: string, config: string): ConfigFile => {
 };
 
 // `oxlint --print-config` drops settings it does not know, so the setting is
-// read from the config itself; the probe then confirms that every rule reads
-// the same file.
-const configuredBaseline = async (
+// read from the config itself, statically (see config-baseline.ts); the
+// probe then confirms that every rule reads the same file.
+const configuredBaseline = (
   root: string,
   config: ConfigFile | undefined,
-): Promise<string> => {
+): string => {
   const file =
     config?.absolute ??
     CONFIG_NAMES.map((name) => path.join(root, name)).find((candidate) =>
@@ -259,10 +236,10 @@ const configuredBaseline = async (
     throw new Error(
       `No oxlint config in ${root} (${CONFIG_NAMES.join(", ")}): pass --config.`,
     );
-  const loaded: unknown = file.endsWith(".json")
-    ? parseJson(file, readFileSync(file, "utf8"))
-    : (await import(pathToFileURL(file).href)).default;
-  const source = readBaselineSetting(settingsOf(loaded));
+  const source = readConfiguredBaseline(
+    path.relative(root, file),
+    readFileSync(file, "utf8"),
+  );
   if (source === undefined)
     throw new Error(
       `${path.relative(root, file)} sets no settings.stll.baseline; nothing to check.`,
@@ -306,15 +283,15 @@ const probe = (oxlint: Oxlint, files: readonly string[]): Probe[] => {
   return probes;
 };
 
-const check = async ({
+const check = ({
   base,
   config: configArgument,
   allowIncrease,
-}: CheckArguments): Promise<string[]> => {
+}: CheckArguments): string[] => {
   const root = git(process.cwd(), ["rev-parse", "--show-toplevel"]).trim();
   const config =
     configArgument === undefined ? undefined : configFile(root, configArgument);
-  const source = await configuredBaseline(root, config);
+  const source = configuredBaseline(root, config);
   const oxlint = repositoryOxlint(root, config);
   const absolute = path.join(root, source);
   if (!existsSync(absolute))
@@ -324,7 +301,7 @@ const check = async ({
     text: readFileSync(absolute, "utf8"),
     fileExists: (file) => existsSync(path.join(root, file)),
   });
-  const previous = await baseRows({ root, base, config });
+  const previous = baseRows({ root, base, config });
   const failures: string[] = [];
   for (const { rule, file, count, reason } of rows) {
     const before = previous.get(rowKey(rule, file));
@@ -361,13 +338,13 @@ const check = async ({
   return failures;
 };
 
-const main = async () => {
+const main = () => {
   const args = parseArguments(process.argv.slice(2));
   if (args.type === "help") {
     process.stdout.write(`${USAGE}\n`);
     return;
   }
-  const failures = await check(args);
+  const failures = check(args);
   if (failures.length > 0) {
     process.stderr.write(`${failures.join("\n")}\n`);
     process.exitCode = 1;
@@ -376,9 +353,12 @@ const main = async () => {
   process.stdout.write("stll-lint-baseline: baseline checked\n");
 };
 
-main().catch((error: unknown) => {
+// The command's boundary: every failure prints what to do and exits 1.
+try {
+  main();
+} catch (error: unknown) {
   process.stderr.write(
     `stll-lint-baseline: ${error instanceof Error ? error.message : String(error)}\n`,
   );
   process.exitCode = 1;
-});
+}

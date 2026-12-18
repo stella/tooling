@@ -211,6 +211,48 @@ describe("stll-lint-baseline check", () => {
       });
     });
 
+  test("a module config is read without running it", () => {
+    withBase(({ root, check, write }) => {
+      write("lint-settings.ts", 'export const file = "baseline.json";\n');
+      rmSync(path.join(root, ".oxlintrc.json"));
+      write(
+        "oxlint.config.ts",
+        [
+          'import { file } from "./lint-settings.ts";',
+          `export default { jsPlugins: [${JSON.stringify(path.join(import.meta.dir, "bun-test-hygiene.ts"))}], rules: { "${FOCUS_RULE}": "error" }, settings: { stll: { baseline: { file } } } };`,
+        ].join("\n"),
+      );
+      const result = check();
+      expect(result.status).toBe(1);
+      expect(result.output).toContain(
+        "oxlint.config.ts: settings.stll.baseline.file is not a string literal",
+      );
+      expect(
+        readdirSync(root).filter((file) => file.startsWith(".stll-lint")),
+      ).toEqual([]);
+    });
+  });
+
+  test("a config the merge base lacks adopts nothing while another names a baseline", () => {
+    withBase(({ root, check, baseline, write }) => {
+      mkdirSync(path.join(root, "lint"));
+      write(
+        "lint/oxlint.json",
+        JSON.stringify({
+          jsPlugins: [path.join(import.meta.dir, "bun-test-hygiene.ts")],
+          rules: { [FOCUS_RULE]: "error" },
+          settings: { stll: { baseline: { file: "baseline.json" } } },
+        }),
+      );
+      baseline([row(FOCUS_RULE, "a.test.ts", 2, "A raised count.")]);
+      const result = check("--config", "lint/oxlint.json", "--allow-increase");
+      expect(result.status).toBe(1);
+      expect(result.output).toContain(
+        "At the merge base, .oxlintrc.json names a baseline but lint/oxlint.json does not",
+      );
+    });
+  });
+
   test("a merge base whose baseline is missing fails closed", () => {
     withRepository(({ root, check, config, baseline, write, commit }) => {
       write("a.test.ts", focused);
