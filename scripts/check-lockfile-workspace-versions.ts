@@ -14,13 +14,23 @@
 // dependency range (see the @stll/docx-core ^0.4.0-vs-0.5.0 incident this
 // script was added to prevent).
 //
-// This script is the single owner of workspace self-version synchronization:
-// check-only by default for CI, or byte-preserving repair with `--write`.
+// The same blind spot covers every other field bun.lock copies from a
+// manifest: workspace dependency specs (a release that bumps @stll/time
+// rewrites test-kit's dependency on it), peer ranges, optional peers, and the
+// root `trustedDependencies`, `overrides` and `patchedDependencies`.
+//
+// This script is the single owner of keeping bun.lock in step with the
+// manifests: check-only by default for CI. `--write` repairs self-versions
+// byte for byte, then runs `bun install --lockfile-only` when a recorded
+// manifest field is stale, and fails if anything still differs.
 
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 
-import { syncWorkspaceVersions } from "./lib/bun-lock-workspace-versions";
+import {
+  lockfileManifestDrift,
+  syncWorkspaceVersions,
+} from "./lib/bun-lock-workspace-versions";
 import { workspaceVersionOutputs } from "./lib/release-generated-paths";
 import { syncWorkspaceToolchainPins } from "./lib/toolchain-workspace-versions";
 
@@ -56,6 +66,9 @@ if (invalidArgs.length > 0 || args.length > 1) {
 const write = args[0] === "--write";
 const expectedVersions = new Map<string, string>();
 const packageNames = new Map<string, string>();
+const manifests = new Map<string, Record<string, unknown>>([
+  ["", await readJson(join(ROOT, "package.json"))],
+]);
 
 for (const workspaceDir of workspaceDirs) {
   // A directory under packages/ is not necessarily a real workspace: skip
@@ -69,6 +82,7 @@ for (const workspaceDir of workspaceDirs) {
   const version = pkg["version"];
   if (typeof name !== "string" || typeof version !== "string") continue;
 
+  manifests.set(workspaceDir, pkg);
   expectedVersions.set(workspaceDir, version);
   packageNames.set(workspaceDir, name);
 }
@@ -107,12 +121,90 @@ if (
   );
 }
 
+const lockfilePath = join(ROOT, workspaceVersionOutputs.lockfile);
 if (write && unrepairable.length === 0 && result.text !== lockText) {
-  await Bun.write(join(ROOT, workspaceVersionOutputs.lockfile), result.text);
+  await Bun.write(lockfilePath, result.text);
   console.log(
     `bun.lock workspace-version sync: updated ${result.mismatches.length} workspace(s).`,
   );
-  process.exit(0);
+}
+
+const manifestDrift = async () =>
+  lockfileManifestDrift({
+    lockfile: Bun.JSONC.parse(await Bun.file(lockfilePath).text()),
+    manifests,
+  });
+
+const driftLocation = (workspace: string | null) => {
+  if (workspace === null) return "bun.lock";
+  return workspace === "" ? "(root)" : workspace;
+};
+
+let drift = await manifestDrift();
+const refreshed = write && unrepairable.length === 0 && drift.length > 0;
+if (refreshed) {
+  // Bun refreshes the fields it copies from manifests on a lockfile-only
+  // install, and changes nothing else when only those fields are stale.
+  const installed = Bun.spawnSync({
+    cmd: [process.execPath, "install", "--lockfile-only"],
+    cwd: ROOT,
+    stdout: "inherit",
+    stderr: "inherit",
+    timeout: 10 * 60_000,
+  });
+  if (installed.exitCode !== 0) {
+    const changed =
+      (await Bun.file(lockfilePath).text()) === lockText
+        ? "bun.lock is unchanged"
+        : "bun.lock differs from its state before this run";
+    throw new Error(
+      `bun install --lockfile-only failed (exit code ${String(installed.exitCode)}, signal ${String(installed.signalCode)}); ${changed}`,
+    );
+  }
+  drift = await manifestDrift();
+  if (drift.length === 0)
+    console.log(
+      "bun.lock manifest sync: refreshed the recorded manifest fields.",
+    );
+}
+
+const driftLines = drift.map(
+  ({ workspace, field, expected, actual }) =>
+    `  - ${driftLocation(workspace)} ${field}: package.json has ${JSON.stringify(expected)}, bun.lock has ${JSON.stringify(actual)}`,
+);
+if (drift.length > 0 && refreshed) {
+  console.error(
+    [
+      "bun.lock still differs from the manifests after bun install --lockfile-only:",
+      "",
+      ...driftLines,
+      "",
+      "Bun does not record these fields as the manifests state them, so --write cannot repair them.",
+      "Change the manifest field to a form Bun records, or extend lockfileManifestDrift in",
+      "scripts/lib/bun-lock-workspace-versions.ts if Bun stores an equivalent form.",
+    ].join("\n"),
+  );
+  process.exitCode = 1;
+} else if (drift.length > 0) {
+  console.error(
+    [
+      "bun.lock manifest drift detected (bun install --frozen-lockfile does not compare these):",
+      "",
+      ...driftLines,
+      "",
+      "Refresh it with:",
+      "",
+      "    bun scripts/check-lockfile-workspace-versions.ts --write",
+      "",
+      "Then commit the refreshed bun.lock.",
+    ].join("\n"),
+  );
+  process.exitCode = 1;
+}
+
+if (write && unrepairable.length === 0) {
+  if (drift.length === 0) console.log("bun.lock sync: current. OK.");
+  process.exit();
 }
 
 const mismatches = result.mismatches.map(({ workspace, expected, actual }) =>
@@ -141,8 +233,8 @@ if (mismatches.length > 0) {
   process.exit(1);
 }
 
+if (drift.length > 0) process.exit(1);
+
 console.log(
-  write
-    ? "bun.lock workspace-version sync: already current. OK."
-    : "bun.lock workspace-version check: all workspace versions match. OK.",
+  "bun.lock check: workspace versions and recorded manifest fields match. OK.",
 );
