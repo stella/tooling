@@ -26,6 +26,8 @@ test("reports every test hygiene fixture case and nothing else", () => {
       path.join(root, "node_modules/.bin/oxlint"),
       "-c",
       "oxlint.config.ts",
+      "--format",
+      "json",
       "--report-unused-disable-directives-severity=error",
       "--deny-warnings",
       ...FIXTURES,
@@ -34,9 +36,10 @@ test("reports every test hygiene fixture case and nothing else", () => {
     stderr: "pipe",
     stdout: "pipe",
   });
+  const report: unknown = JSON.parse(result.stdout.toString());
 
-  expect({
-    exitCode: result.exitCode,
-    output: result.stdout.toString(),
-  }).toEqual({ exitCode: 0, output: "" });
+  expect({ exitCode: result.exitCode, report }).toEqual({
+    exitCode: 0,
+    report: expect.objectContaining({ diagnostics: [] }),
+  });
 });
