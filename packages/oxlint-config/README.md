@@ -173,8 +173,9 @@ other majors and prereleases fail. Use `node-version-file` for setup-node.
 in major 26; `>=26`, `^26` and `^24 || ^26` pass, while ranges that omit
 part of major 26 fail.
 Release and publish workflows use exact patch version-file selectors for
-reproducible builds; this repository pins `.node-version` to `26.10.0`.
-The series policy accepts that patch without weakening release validation.
+reproducible builds. Cloud repositories use the newest stable release with
+both Linux archive hashes in the shared policy's `nodeArchiveSha256` for the
+approved major. A newer exact patch with repository checksums can stay ahead.
 Runtime images may retain a full SHA256 digest alongside an exact stable patch
 tag: Node must be inside its policy series and match tracked root `.node-version`
 when present; Python must be a patch in its policy series; Bun must equal its
@@ -552,7 +553,12 @@ Set `cloud.submodules` to `true` when workspace inputs are held in Git
 submodules. The networked install phase synchronizes and shallow-initializes
 submodules recursively before dependency installation; startup remains offline.
 
-Generate and commit the script:
+After a tooling upgrade, run the generator and commit the updated files.
+It advances older `.node-version` selectors, retires matching local Node
+archive pins from `stll-toolchain.json`, and regenerates the setup script.
+Conflicting checksums for the selected release stop generation. A release
+update needs a single shared archive entry. Keep platform image digests
+pinned separately and verify the runtime in the resulting images.
 
 ```sh
 bunx --no-install stll-cloud-setup

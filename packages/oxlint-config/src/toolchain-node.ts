@@ -1,4 +1,6 @@
-import { subset, validRange } from "semver";
+import { lt, maxSatisfying, subset, valid, validRange } from "semver";
+
+import type { ArchivePins } from "./archive-pins";
 
 const numericComponent = "(?:0|[1-9]\\d*)";
 const policyPattern = new RegExp(`^${numericComponent}\\.x$`);
@@ -29,4 +31,27 @@ export const nodeSupportRangeMatches = (policy: string, range: string) => {
   } catch {
     return false;
   }
+};
+
+// Archive keys are the reviewed releases. Numeric ordering keeps the result
+// independent of insertion order, and a newer repository pin never goes back.
+export const cloudNodeRelease = (
+  policy: { node: string; nodeArchiveSha256: ArchivePins },
+  selected?: string,
+) => {
+  const latest = maxSatisfying(
+    Object.keys(policy.nodeArchiveSha256),
+    policy.node,
+  );
+  if (latest === null)
+    throw new Error(`No shared Node archive pins for ${policy.node}`);
+  if (selected === undefined) return latest;
+  if (
+    valid(selected) !== selected ||
+    !nodeSelectorMatches(selected, policy.node)
+  )
+    throw new Error(
+      "cloud requires a tracked exact .node-version within the shared Node series",
+    );
+  return lt(selected, latest) ? latest : selected;
 };
