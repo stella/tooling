@@ -19,6 +19,7 @@ import {
   parseToolchainConfiguration,
   readToolchainInputs,
 } from "./toolchain-guard";
+import { cloudNodeRelease } from "./toolchain-node";
 import { parseToolchainPolicy } from "./toolchain-schema";
 
 const usage =
@@ -47,6 +48,22 @@ const readClaudeSettings = async (destination: string) => {
       { cause: error },
     );
   }
+};
+
+const record = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+// Work on the source declaration. The parsed form fills defaults and omits
+// details that belong to other toolchain commands.
+const withoutNodePins = (input: unknown) => {
+  if (!record(input) || !record(input["cloud"]))
+    throw new Error("Missing cloud declaration");
+  const cloud = input["cloud"];
+  const archives = cloud["runtimeArchiveSha256"];
+  if (!record(archives)) throw new Error("Missing runtime archive declaration");
+  delete archives["node"];
+  if (Object.keys(archives).length === 0) delete cloud["runtimeArchiveSha256"];
+  return JSON.stringify(input, null, 2) + "\n";
 };
 
 const main = async () => {
@@ -98,14 +115,52 @@ const main = async () => {
     ...sharedPolicy,
     bun: repositoryBun(sharedPolicy.bun, files["package.json"]),
   };
+  const selected = nodeVersion.trim();
+  const target = cloudNodeRelease(policy, selected);
+  const local = cloud.runtimeArchiveSha256?.node;
+  const shared = policy.nodeArchiveSha256[target];
+  let migrated: string | undefined;
+  if (local && shared) {
+    const pins = local[selected];
+    if (
+      !pins ||
+      (selected === target &&
+        (pins.amd64 !== shared.amd64 || pins.arm64 !== shared.arm64))
+    )
+      throw new Error(
+        "Review conflicting cloud.runtimeArchiveSha256.node before updating Node",
+      );
+    migrated = withoutNodePins(JSON.parse(text));
+  }
+  const effective =
+    migrated === undefined
+      ? cloud
+      : parseToolchainConfiguration(JSON.parse(migrated)).cloud;
+  if (!effective) throw new Error("Missing cloud declaration");
   const script = generateCloudSetup({
     policy,
-    cloud,
-    nodeVersion: nodeVersion.trim(),
+    cloud: effective,
+    nodeVersion: target,
     files,
     rustExceptions,
   });
   const mergedSettings = mergeCloudClaudeSettings(settings?.text);
+  const updates = [];
+  for (const [file, contents] of [
+    ["stll-toolchain.json", migrated],
+    [".node-version", selected === target ? undefined : target + "\n"],
+  ] as const) {
+    if (contents === undefined) continue;
+    const path = join(root, file);
+    const current = await checkGeneratedOutput(path);
+    if (!current) throw new Error(`Missing tracked ${file}`);
+    updates.push({
+      destination: path,
+      text: contents,
+      mode: current.mode & 0o777,
+    });
+  }
+  for (const update of updates) await writeGeneratedFile(update);
   await writeGeneratedFile({ destination, text: script, mode: 0o755 });
   if (mergedSettings !== settings?.text)
     await writeGeneratedFile({

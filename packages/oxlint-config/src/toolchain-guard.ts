@@ -49,6 +49,7 @@ import {
   parseFormatterStagedSelector,
 } from "./toolchain-formatter";
 import { toolchainInputKind } from "./toolchain-inputs";
+import { cloudNodeRelease } from "./toolchain-node";
 import {
   nodeCompatibilityProblem,
   parseNodeCompatibility,
@@ -460,6 +461,11 @@ export const checkToolchain = ({
       if (nodeVersion === undefined)
         throw new Error(
           "cloud setup requires a tracked root .node-version with an exact stable release",
+        );
+      const target = cloudNodeRelease(policy, nodeVersion.trim());
+      if (target !== nodeVersion.trim())
+        throw new Error(
+          `Update .node-version to ${target} with stll-cloud-setup`,
         );
       const expected = generateCloudSetup({
         policy,

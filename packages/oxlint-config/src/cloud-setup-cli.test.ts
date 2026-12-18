@@ -28,6 +28,7 @@ import {
 } from "./cloud-setup-claude";
 import { parseCloudSetup } from "./cloud-setup-schema";
 import { checkToolchain } from "./toolchain-guard";
+import { cloudNodeRelease } from "./toolchain-node";
 import { parseToolchainPolicy } from "./toolchain-schema";
 
 const cli = fileURLToPath(new URL("./cloud-setup-cli.ts", import.meta.url));
@@ -60,7 +61,7 @@ test("cloud CLI generates byte-stable executable output shared with the mandator
     const expected = generateCloudSetup({
       policy: parseToolchainPolicy(policyInput),
       cloud,
-      nodeVersion: "26.10.0",
+      nodeVersion: cloudNodeRelease(parseToolchainPolicy(policyInput)),
     });
     for (let iteration = 0; iteration < 2; iteration += 1) {
       const result = invoke(root);
@@ -82,6 +83,52 @@ test("cloud CLI generates byte-stable executable output shared with the mandator
     ).toEqual([]);
   });
 }, 15_000);
+
+test("cloud CLI adopts shared Node checksums without changing other declarations", async () => {
+  await withRepository(async (root) => {
+    const policy = parseToolchainPolicy(policyInput);
+    const target = cloudNodeRelease(policy);
+    const selector = join(root, ".node-version");
+    const config = join(root, "stll-toolchain.json");
+    const pins = policy.nodeArchiveSha256[target];
+    if (!pins) throw new Error("Missing Node archive");
+    await writeFile(selector, target + "\n");
+    const input = {
+      optOuts: [],
+      cloud: {
+        ...declaration,
+        runtimeArchiveSha256: { node: { [target]: pins } },
+      },
+    };
+    await writeFile(config, JSON.stringify(input));
+    expect(invoke(root).status).toBe(0);
+    const migrated = await readFile(config, "utf8");
+    expect(JSON.parse(migrated)).toEqual({ optOuts: [], cloud: declaration });
+    expect(invoke(root).status).toBe(0);
+    expect(await readFile(config, "utf8")).toBe(migrated);
+    const mismatch = JSON.stringify(input).replace(pins.amd64, "0".repeat(64));
+    await writeFile(config, mismatch);
+    const refused = invoke(root);
+    expect(refused.status).toBe(1);
+    expect(refused.stderr).toContain("conflicting");
+    expect(await readFile(config, "utf8")).toBe(mismatch);
+  });
+}, 15_000);
+
+test("shared Node selection is ordered numerically and preserves newer releases", () => {
+  const hashes = { amd64: "a".repeat(64), arm64: "b".repeat(64) };
+  const policy = {
+    node: "26.x",
+    nodeArchiveSha256: {
+      "26.10.1": hashes,
+      "26.9.9": hashes,
+      "27.0.0": hashes,
+    },
+  };
+  expect(cloudNodeRelease(policy, "26.9.9")).toBe("26.10.1");
+  expect(cloudNodeRelease(policy, "26.11.0")).toBe("26.11.0");
+  expect(() => cloudNodeRelease(policy, "26.x")).toThrow("exact");
+});
 
 test("cloud CLI restores each deleted tracked output and reaches a fixed point", async () => {
   const outputs = [cloudSetupPath, cloudClaudeSettingsPath];
