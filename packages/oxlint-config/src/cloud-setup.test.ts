@@ -638,8 +638,7 @@ test("dependency installation uses the invoking user, home, private cache and pi
     const cacheParent = join(root, "cache");
     const helper = generated
       .slice(start, closing + 3)
-      .replaceAll("/var/cache/stll-cloud", cacheParent)
-      .replaceAll('"$NODE_DIR/bin/node"', '"$TEST_NODE"');
+      .replaceAll("/var/cache/stll-cloud", cacheParent);
     expect(helper).not.toMatch(/\b(?:curl|wget|apt-get|systemctl)\b/);
     const assignments = ["BUN_VERSION", "BUN_DIR", "NODE_VERSION", "NODE_DIR"]
       .map((name) => {
@@ -662,6 +661,7 @@ root() { fail 'Unexpected privileged command'; }
 OUTPUT_UID=4242
 OUTPUT_GID=4343
 OUTPUT_USER=fixture-caller
+REPO_ROOT="$FIXTURE_ROOT"
 OUTPUT_HOME="$FIXTURE_ROOT/home"
 CACHE_PARENT="$FIXTURE_ROOT/cache"
 BUN_CACHE="$CACHE_PARENT/bun/$OUTPUT_UID"
@@ -685,6 +685,12 @@ stat() {
   else fail 'Unexpected stat target'; fi
 }
 runuser() {
+  if [[ "$#" == 13 && "${"${10}"}" == "$BUN_DIR/bun" ]]; then
+    [[ "$1" == -u && "$2" == "$OUTPUT_USER" && "$3" == -- && "$4" == env && "$5" == HOME=/ && "$6" == XDG_CONFIG_HOME=/ && "$PWD" == / ]] || fail 'Registry inspection must run as the caller outside the project'
+    shift 3
+    env "$2" "$3" "$4" "$5" "$6" "$TEST_BUN" "$8" "$9" "${"${10}"}"
+    return
+  fi
   [[ "$#" == 11 && "$1" == -u && "$2" == "$OUTPUT_USER" && "$3" == -- && "$4" == env ]] || fail 'Dependencies do not run as the caller'
   [[ "$5" == "HOME=$OUTPUT_HOME" && "$6" == "BUN_INSTALL_CACHE_DIR=$BUN_CACHE" && "$7" == "PATH=$EXPECTED_PATH" ]] || fail 'Caller environment is missing'
   [[ "$8" == BUN_CONFIG_HTTP_IDLE_TIMEOUT=20 ]] || fail 'Verified Bun socket timeout is missing'
@@ -707,7 +713,7 @@ dependency_install`,
         env: {
           ...process.env,
           FIXTURE_ROOT: root,
-          TEST_NODE: process.execPath,
+          TEST_BUN: process.execPath,
           BUN_CONFIG_REGISTRY: "",
           NPM_CONFIG_REGISTRY: "https://user:secret@environment.example.test",
           npm_config_registry: "",

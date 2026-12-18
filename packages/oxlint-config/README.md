@@ -546,8 +546,10 @@ Services are optional: omit `services` or use `[]` for runtimes and dependencies
 only. No `cloud` declaration means no cloud setup script. `envFile` is required
 with services and rejected without services; runtime-only scripts emit no
 environment file code. With services, `envFile` must be a canonical
-repository-relative path; its existing parent must be safe at runtime. Track an exact stable Node patch in root
-`.node-version` within the shared Node series.
+repository-relative path; its existing parent must be safe at runtime. Cloud setup installs Bun by default. To provision Node, npm and npx for a
+consumer check or a tool that requires them, track an exact stable Node patch
+in root `.node-version` within the shared Node series. Run the generator with
+`bun --bun stll-cloud-setup` in Bun-only projects.
 
 Set `cloud.submodules` to `true` when workspace inputs are held in Git
 submodules. The networked install phase synchronizes and shallow-initializes
