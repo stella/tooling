@@ -45,8 +45,13 @@ const literalError = (file: string, detail: string) =>
     `${file}: ${detail}. Write settings.stll.baseline.file as a string literal in the config's default export (an object literal, alone or as the one argument of defineConfig(...)), with plain keys and no spread on the way, so stll-lint-baseline can read it without running the config.`,
   );
 
+// A literal `__proto__: value` sets the object's prototype, whose properties
+// the reader would not see.
+const PROTO_KEY = "__proto__";
+
 // The key of a plain `key: value` property, or null for anything a run could
-// make differ: a spread, a computed key, a method or an accessor.
+// make differ: a spread, a computed key, a method, an accessor or a
+// `__proto__` key.
 const plainKey = (property: unknown): string | null => {
   if (
     !isNode(property) ||
@@ -58,11 +63,10 @@ const plainKey = (property: unknown): string | null => {
   )
     return null;
   const { key } = property;
-  if (key.type === "Identifier")
-    return typeof key.name === "string" ? key.name : null;
-  return key.type === "Literal" && typeof key.value === "string"
-    ? key.value
-    : null;
+  let name: unknown = null;
+  if (key.type === "Identifier") name = key.name;
+  else if (key.type === "Literal") name = key.value;
+  return typeof name === "string" && name !== PROTO_KEY ? name : null;
 };
 
 const DEFINE_CONFIG = "defineConfig";
@@ -141,7 +145,7 @@ const plainProperties = (
     if (key === null || !isNode(property))
       throw literalError(
         file,
-        `${where} has a spread, computed key, method or accessor`,
+        `${where} has a spread, computed key, method, accessor or __proto__ key`,
       );
     byKey.set(key, property.value);
   }
