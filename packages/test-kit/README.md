@@ -25,7 +25,9 @@ bun add -d @stll/test-kit
 | No inherited proxy settings during a network guard | `installNetworkGuard()` hides and later restores proxy environment variables        | treating sandbox proxy settings as test network access       |
 | Database timestamps compared with `now()`          | `dbClock.ago(ms)` / `dbClock.fromNow(ms)` from `@stll/test-kit/db`                  | `new Date(Date.now() - ms)` written into a column            |
 | Repeatable random data                             | `createSeededRandom(testSeed())`                                                    | `Math.random()`                                              |
-| Timer-driven behavior                              | `withFakeTimers()` or `createFakeTimers()`                                          | real `setTimeout()` and `setInterval()`                      |
+| Timer-driven behavior, restored however it ends    | `using timers = useFakeTimers()`                                                    | `jest.useFakeTimers()` with a hand-written restore           |
+| Environment and configuration a test changes       | `createTestState()` from `@stll/test-kit/test-state`                                | saving and restoring `process.env` by hand                   |
+| Every run-wide guard at once                       | preload `@stll/test-kit/preload`                                                    | listing each guard in every bunfig                           |
 | HTTP dependencies                                  | `withFakeServer()`                                                                  | the internet or shared services                              |
 | Assert on a rejection                              | `expect(await rejectionOf(promise))`                                                | `expect(promise).rejects`, which can settle after the test   |
 | Explicit checked-in artifact regeneration          | `writeRegeneratedFile()` with an exact opt-in environment flag                      | accidentally overwriting fixtures during a test run          |
@@ -104,6 +106,45 @@ started. Fake timers cannot silence it, and it stays off under `--inspect`.
 `STLL_TEST_EVENT_LOOP_BLOCK_LIMIT_MS` can lower the limit (to no less than
 1 s), never raise it.
 
+## Test state
+
+`createTestState({ file: import.meta.path, config })` from
+`@stll/test-kit/test-state` writes environment variables (`setEnv`,
+`setEnvIfAbsent`, `deleteEnv`) and configuration properties (`setConfig`,
+`deleteConfig`, `patchConfig`, or `forConfig(other)` for another object), and
+undoes each write at the end of the scope that made it: a test, a
+`state.beforeAll` setup, or the file. Register one per file, in serial tests.
+
+A preload can refuse writes to keys that code reads only once at startup:
+`guardEnvWrites((key) => ...)` from `@stll/test-kit/env-write-guard` (which
+imports nothing from `bun:test`) runs before every fixture write, never before
+a restore.
+
+## Preload
+
+```toml
+[test]
+preload = ["@stll/test-kit/preload"]
+```
+
+loads the watchdog, the network guard and `installStateLeakCheck`. After every
+test, the check restores the `process.env` keys and Bun fake timers a test left
+changed and fails that test with a line starting with
+`TEST_STATE_LEAK_MARKER` (`Test leaked state:`). It names keys, never values.
+Writes undone by `createTestState`, `useFakeTimers` or the file's own
+`afterEach` are no leak. Once a test has assigned `TZ`, deleting it moves
+Date to the host's zone rather than the UTC `bun test` starts in, so both
+restores put an unset `TZ` back as the zone that was in use.
+`@stll/test-kit/preload-report` prints the same lines
+and lets the tests pass, to count leaks before enforcing; network access fails
+in both. Report mode discards leftover fake timers unrun, since Bun counts a
+callback that throws while they drain as an error of the run. A suite that needs another network policy composes the pieces in its
+own preload.
+
+Bun already fails the running test on an unhandled rejection, so the preload
+adds nothing for those. A rejection left behind by a timer is reported in the
+test that is running when it fires, which may be a later test or file.
+
 ## Rejections
 
 `rejectionOf(promise)` awaits a promise and returns the reason it rejected
@@ -126,10 +167,16 @@ Copy the printed assignment into the environment to reproduce a failure exactly.
 
 ## Fake timers
 
-`createFakeTimers()` returns timer functions plus `advance(ms)` and `runAll()`.
-They use a test clock and fire only when explicitly advanced. `withFakeTimers(fn)`
-temporarily installs those functions on `globalThis`, then restores the real timer
-functions even when `fn` throws. Code outside the callback is unaffected.
+`using timers = useFakeTimers({ now })` turns on Bun's fake timers for one
+scope. The scope's end calls `restoreRealTimers()`, which fires the pending
+timeouts before real timers return (Bun discards them otherwise, stranding
+state a library clears in a timeout), even when the test throws. Pass
+`restore: { advanceMs }` to fire only the timeouts due within that time. Code
+that takes a `Clock` gets a `createTestClock()` instead.
+
+`createFakeTimers()` and `withFakeTimers(fn)` are deprecated and will be
+removed in a later release: use `useFakeTimers()`, or pass a `Clock` to code
+that sleeps.
 
 ## Fake HTTP server
 

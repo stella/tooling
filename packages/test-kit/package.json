@@ -22,6 +22,8 @@
   "type": "module",
   "sideEffects": [
     "./dist/forbid-network.mjs",
+    "./dist/preload.mjs",
+    "./dist/preload-report.mjs",
     "./dist/watchdog.mjs",
     "./dist/watchdog-worker.mjs"
   ],
@@ -40,13 +42,29 @@
       "types": "./dist/db-clock.d.mts",
       "default": "./dist/db-clock.mjs"
     },
+    "./env-write-guard": {
+      "types": "./dist/env-write-guard.d.mts",
+      "default": "./dist/env-write-guard.mjs"
+    },
     "./forbid-network": {
       "types": "./dist/forbid-network.d.mts",
       "default": "./dist/forbid-network.mjs"
     },
+    "./preload": {
+      "types": "./dist/preload.d.mts",
+      "default": "./dist/preload.mjs"
+    },
+    "./preload-report": {
+      "types": "./dist/preload-report.d.mts",
+      "default": "./dist/preload-report.mjs"
+    },
     "./retry-loopback": {
       "types": "./dist/retry-loopback.d.mts",
       "default": "./dist/retry-loopback.mjs"
+    },
+    "./test-state": {
+      "types": "./dist/test-state.d.mts",
+      "default": "./dist/test-state.mjs"
     },
     "./watchdog": {
       "types": "./dist/watchdog.d.mts",

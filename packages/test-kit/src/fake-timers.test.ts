@@ -1,3 +1,4 @@
+// oxlint-disable typescript/no-deprecated -- covers the deprecated fake timers until their removal
 import { expect, test } from "bun:test";
 
 import { createTestClock } from "./clock.ts";

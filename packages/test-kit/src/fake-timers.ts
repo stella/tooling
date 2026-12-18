@@ -1,3 +1,6 @@
+import { panic } from "better-result";
+import { jest } from "bun:test";
+
 import { createTestClock, type TestClock } from "./clock.ts";
 
 type TimerCallback = (...args: unknown[]) => void;
@@ -35,7 +38,7 @@ let fakeTimersScopeActive = false;
 const normalizeDelay = (delay: number) =>
   Number.isFinite(delay) && delay > 0 ? delay : 0;
 
-export const createFakeTimers = ({
+const buildFakeTimers = ({
   clock = createTestClock(),
 }: { clock?: TestClock } = {}): FakeTimers => {
   let id = 0;
@@ -124,6 +127,16 @@ export const createFakeTimers = ({
   };
 };
 
+/**
+ * @deprecated A second fake-timer mechanism beside Bun's. Use
+ * `useFakeTimers()`, or pass a `Clock` to code that sleeps.
+ */
+export const createFakeTimers: typeof buildFakeTimers = buildFakeTimers;
+
+/**
+ * @deprecated A second fake-timer mechanism beside Bun's. Use
+ * `useFakeTimers()`, or pass a `Clock` to code that sleeps.
+ */
 export const withFakeTimers = async <T>(
   fn: (timers: FakeTimers) => T | Promise<T>,
 ): Promise<T> => {
@@ -131,7 +144,7 @@ export const withFakeTimers = async <T>(
     throw new Error("withFakeTimers scopes must not overlap");
   }
   fakeTimersScopeActive = true;
-  const timers = createFakeTimers();
+  const timers = buildFakeTimers();
   const originals = { clearInterval, clearTimeout, setInterval, setTimeout };
   Reflect.set(globalThis, "setTimeout", timers.setTimeout);
   Reflect.set(globalThis, "setInterval", timers.setInterval);
@@ -146,4 +159,67 @@ export const withFakeTimers = async <T>(
     Reflect.set(globalThis, "clearInterval", originals.clearInterval);
     fakeTimersScopeActive = false;
   }
+};
+
+type RestoreRealTimersOptions = {
+  /** Drain only this much fake time when a deliberately pending long timer exists. */
+  advanceMs: number;
+};
+
+/**
+ * Returns to real timers after firing every timeout Bun's fake clock holds.
+ *
+ * Bun discards pending fake timeouts when real timers return. A library that
+ * keeps module state until its timeout fires (focus and dismiss timers) then
+ * never clears it, and the tests after it in the same file wait on that state
+ * until they time out. The fake clock advances only to the latest timeout
+ * pending now, so an interval cannot keep the restore running.
+ *
+ * A no-op while timers are real, so a shared teardown can call it after every
+ * test.
+ */
+export const restoreRealTimers = (options?: RestoreRealTimersOptions): void => {
+  if (!jest.isFakeTimers()) {
+    return;
+  }
+  // Real timers return even when a pending callback throws, so the throw
+  // fails this test without leaving the next one on a fake clock.
+  try {
+    if (options) {
+      jest.advanceTimersByTime(options.advanceMs);
+    } else {
+      jest.runOnlyPendingTimers();
+    }
+  } finally {
+    jest.useRealTimers();
+  }
+};
+
+type UseFakeTimersOptions = {
+  /** The fake clock's start, as `jest.useFakeTimers({ now })` takes it. */
+  now?: number | Date;
+  /** How the scope's end drains pending timers; see `restoreRealTimers`. */
+  restore?: RestoreRealTimersOptions;
+};
+
+/**
+ * Bun's fake timers for one scope: `using timers = useFakeTimers();`. The
+ * scope's end restores real timers through `restoreRealTimers`, even when the
+ * test throws. Drive the clock with `jest.advanceTimersByTime` and friends.
+ */
+export const useFakeTimers = ({
+  now,
+  restore,
+}: UseFakeTimersOptions = {}): Disposable => {
+  if (jest.isFakeTimers()) {
+    panic(
+      "Fake timers are already on: end the outer useFakeTimers scope first",
+    );
+  }
+  jest.useFakeTimers(now === undefined ? undefined : { now });
+  return {
+    [Symbol.dispose]: () => {
+      restoreRealTimers(restore);
+    },
+  };
 };

@@ -1,0 +1,225 @@
+import { panic } from "better-result";
+import { afterAll, afterEach, beforeAll, beforeEach } from "bun:test";
+
+import { envRestorer } from "./env-restore.ts";
+import { checkEnvWrite } from "./env-write-guard.ts";
+
+const activeFiles = new Set<string>();
+
+type TestStateOptions<Config extends object> = {
+  file: string;
+  config: Config;
+};
+
+type ConfigWriter<Target extends object> = {
+  setConfig: <Key extends keyof Target>(key: Key, value: Target[Key]) => void;
+  deleteConfig: (key: keyof Target) => void;
+  patchConfig: (values: Partial<Target>) => void;
+};
+
+/** Writes that the fixture undoes at the end of the scope that made them. */
+export type TestState<Config extends object> = ConfigWriter<Config> & {
+  /** `timeoutMs` bounds a setup slower than the runner's default. */
+  beforeAll: (setup: () => void | Promise<void>, timeoutMs?: number) => void;
+  setEnv: (key: string, value: string) => void;
+  setEnvIfAbsent: (key: string, value: string) => void;
+  deleteEnv: (key: string) => void;
+  forConfig: <Target extends object>(target: Target) => ConfigWriter<Target>;
+};
+
+// Call in the test file's registration scope: hooks registered at module
+// import time belong to the importing file only once, not to every consumer.
+export const createTestState = <Config extends object>({
+  file,
+  config,
+}: TestStateOptions<Config>): TestState<Config> => {
+  if (activeFiles.has(file)) {
+    panic(`Register one test state fixture per file: ${file}`);
+  }
+  if (Bun.argv.includes("--concurrent")) {
+    panic("Test state fixtures require serial tests");
+  }
+  activeFiles.add(file);
+  const fileRestores = new Map<PropertyKey, () => void>();
+  const testRestores = new Map<PropertyKey, () => void>();
+  const suiteRestores = new Set<Map<PropertyKey, () => void>>();
+  let phase:
+    | { type: "file" }
+    | { type: "test" }
+    | { type: "suite"; restores: Map<PropertyKey, () => void> }
+    | { type: "closed" } = { type: "file" };
+
+  const closedMessage = `Test state fixture for ${file} is closed. Move the mutation into a test/beforeEach.`;
+  const assertOpen = () => {
+    if (phase.type === "closed") {
+      panic(closedMessage);
+    }
+  };
+
+  const capture = (key: PropertyKey, restore: () => void) => {
+    const restores = (() => {
+      switch (phase.type) {
+        case "file":
+          return fileRestores;
+        case "test":
+          return testRestores;
+        case "suite":
+          return phase.restores;
+        case "closed":
+          break;
+      }
+      return panic(closedMessage);
+    })();
+    if (!restores.has(key)) {
+      restores.set(key, restore);
+    }
+  };
+  const restore = (restores: Map<PropertyKey, () => void>) => {
+    for (const undo of Array.from(restores.values()).toReversed()) {
+      undo();
+    }
+    restores.clear();
+  };
+  const captureEnv = (key: string) => {
+    capture(`env:${key}`, envRestorer(key));
+  };
+  const configKeys = new WeakMap<object, Map<PropertyKey, symbol>>();
+  const captureConfig = (target: object, key: PropertyKey) => {
+    let keys = configKeys.get(target);
+    if (keys === undefined) {
+      keys = new Map();
+      configKeys.set(target, keys);
+    }
+    const property = typeof key === "symbol" ? key : String(key);
+    let identity = keys.get(property);
+    if (identity === undefined) {
+      identity = Symbol(String(key));
+      keys.set(property, identity);
+    }
+    const descriptor = Object.getOwnPropertyDescriptor(target, key);
+    const restoreAccessor = (() => {
+      if (descriptor?.get !== undefined && descriptor.set !== undefined) {
+        const value: unknown = descriptor.get.call(target);
+        return () => descriptor.set?.call(target, value);
+      }
+      return undefined;
+    })();
+    capture(identity, () => {
+      const restored =
+        descriptor === undefined
+          ? Reflect.deleteProperty(target, key)
+          : Reflect.defineProperty(target, key, descriptor);
+      if (!restored) {
+        panic(`Could not restore test configuration key ${String(key)}`);
+      }
+      restoreAccessor?.();
+    });
+  };
+  const setEnv = (key: string, value: string) => {
+    checkEnvWrite(key);
+    captureEnv(key);
+    process.env[key] = value;
+  };
+
+  const forConfig = <Target extends object>(
+    target: Target,
+  ): ConfigWriter<Target> => {
+    const checkWrite = (key: PropertyKey) => {
+      if (target === process.env) {
+        checkEnvWrite(String(key));
+      }
+    };
+    return {
+      setConfig: (key, value) => {
+        checkWrite(key);
+        captureConfig(target, key);
+        target[key] = value;
+      },
+      deleteConfig: (key) => {
+        checkWrite(key);
+        captureConfig(target, key);
+        if (!Reflect.deleteProperty(target, key)) {
+          panic(`Could not delete test configuration key ${String(key)}`);
+        }
+      },
+      patchConfig: (values) => {
+        assertOpen();
+        for (const key of Reflect.ownKeys(values)) {
+          checkWrite(key);
+          captureConfig(target, key);
+          if (!Reflect.set(target, key, Reflect.get(values, key))) {
+            panic(`Could not set test configuration key ${String(key)}`);
+          }
+        }
+      },
+    };
+  };
+
+  beforeEach(() => {
+    // A later teardown hook can write after our afterEach has already run.
+    restore(testRestores);
+    phase = { type: "test" };
+  });
+  afterEach(() => {
+    restore(testRestores);
+  });
+  afterAll(() => {
+    phase = { type: "closed" };
+    restore(testRestores);
+    for (const restores of Array.from(suiteRestores).toReversed()) {
+      restore(restores);
+    }
+    suiteRestores.clear();
+    restore(fileRestores);
+    activeFiles.delete(file);
+  });
+
+  return {
+    beforeAll: (setup, timeoutMs) => {
+      assertOpen();
+      const restores = new Map<PropertyKey, () => void>();
+      beforeAll(async () => {
+        assertOpen();
+        restore(testRestores);
+        suiteRestores.add(restores);
+        phase = { type: "suite", restores };
+        try {
+          await setup();
+        } finally {
+          phase = { type: "test" };
+        }
+      }, timeoutMs);
+      afterAll(() => {
+        if (phase.type === "closed" || !suiteRestores.has(restores)) {
+          return;
+        }
+        restore(testRestores);
+        // Several setup hooks in one suite must unwind in reverse write order.
+        for (const active of Array.from(suiteRestores).toReversed()) {
+          restore(active);
+          suiteRestores.delete(active);
+          if (active === restores) {
+            break;
+          }
+        }
+      });
+    },
+    setEnv,
+    setEnvIfAbsent: (key, value) => {
+      assertOpen();
+      checkEnvWrite(key);
+      if (process.env[key] === undefined) {
+        setEnv(key, value);
+      }
+    },
+    deleteEnv: (key) => {
+      checkEnvWrite(key);
+      captureEnv(key);
+      if (!Reflect.deleteProperty(process.env, key)) {
+        panic(`Could not delete test environment key ${key}`);
+      }
+    },
+    ...forConfig(config),
+    forConfig,
+  };
+};
