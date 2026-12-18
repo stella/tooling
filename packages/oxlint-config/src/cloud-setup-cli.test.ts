@@ -54,6 +54,35 @@ const withRepository = async (run: (root: string) => Promise<void>) => {
   }
 };
 
+test("cloud setup provisions Bun alone until a Node selector is tracked", async () => {
+  await withRepository(async (root) => {
+    execFileSync("git", ["rm", "-f", ".node-version"], { cwd: root });
+    const policy = parseToolchainPolicy(policyInput);
+    const script = join(root, cloudSetupPath);
+    expect(invoke(root).status).toBe(0);
+    execFileSync("git", ["add", "."], { cwd: root });
+    const bunOnly = await readFile(script, "utf8");
+    execFileSync("bash", ["-n", script]);
+    expect(bunOnly).toContain("bun-linux-");
+    expect(bunOnly).not.toMatch(
+      /NODE_(?:VERSION|DIR|SHA256|ARCH)|node_ready|nodejs\.org|usr\/local\/bin\/(?:node|npm|npx)/,
+    );
+    expect(checkToolchain({ root, policy })).toEqual([]);
+    expect(invoke(root).status).toBe(0);
+    expect(await readFile(script, "utf8")).toBe(bunOnly);
+    await writeFile(join(root, ".node-version"), cloudNodeRelease(policy));
+    execFileSync("git", ["add", ".node-version"], { cwd: root });
+    expect(
+      checkToolchain({ root, policy }).some(
+        ({ rule }) => rule === "cloud-setup-drift",
+      ),
+    ).toBe(true);
+    expect(invoke(root).status).toBe(0);
+    expect(await readFile(script, "utf8")).toContain("node_ready");
+    expect(checkToolchain({ root, policy })).toEqual([]);
+  });
+});
+
 test("cloud CLI generates byte-stable executable output shared with the mandatory guard", async () => {
   await withRepository(async (root) => {
     const cloud = parseCloudSetup(declaration);

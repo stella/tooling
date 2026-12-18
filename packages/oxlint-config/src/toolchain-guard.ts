@@ -457,20 +457,18 @@ export const checkToolchain = ({
         message: `tracked Claude attribution is missing or differs from shared policy; run stll-cloud-setup; if automatic merge is unsafe, ${cloudAttributionFix}`,
       });
     try {
-      const nodeVersion = files[".node-version"];
-      if (nodeVersion === undefined)
-        throw new Error(
-          "cloud setup requires a tracked root .node-version with an exact stable release",
-        );
-      const target = cloudNodeRelease(policy, nodeVersion.trim());
-      if (target !== nodeVersion.trim())
-        throw new Error(
-          `Update .node-version to ${target} with stll-cloud-setup`,
-        );
+      const nodeVersion = files[".node-version"]?.trim();
+      if (nodeVersion !== undefined) {
+        const target = cloudNodeRelease(policy, nodeVersion);
+        if (target !== nodeVersion)
+          throw new Error(
+            `Update .node-version to ${target} with stll-cloud-setup`,
+          );
+      }
       const expected = generateCloudSetup({
         policy,
         cloud,
-        nodeVersion: nodeVersion.trim(),
+        nodeVersion,
         files,
         rustExceptions: configuration.rustExceptions,
       });

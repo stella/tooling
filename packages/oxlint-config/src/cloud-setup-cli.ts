@@ -104,8 +104,6 @@ const main = async () => {
   if (cloud === undefined)
     throw new Error("requires an explicit cloud declaration");
   const nodeVersion = files[".node-version"];
-  if (nodeVersion === undefined)
-    throw new Error("requires tracked root .node-version");
   const sharedPolicy = parseToolchainPolicy(
     JSON.parse(
       await readFile(new URL("../toolchain.json", import.meta.url), "utf8"),
@@ -115,12 +113,14 @@ const main = async () => {
     ...sharedPolicy,
     bun: repositoryBun(sharedPolicy.bun, files["package.json"]),
   };
-  const selected = nodeVersion.trim();
-  const target = cloudNodeRelease(policy, selected);
+  const selected = nodeVersion?.trim();
+  const target =
+    selected === undefined ? undefined : cloudNodeRelease(policy, selected);
   const local = cloud.runtimeArchiveSha256?.node;
-  const shared = policy.nodeArchiveSha256[target];
+  const shared =
+    target === undefined ? undefined : policy.nodeArchiveSha256[target];
   let migrated: string | undefined;
-  if (local && shared) {
+  if (local && shared && selected !== undefined) {
     const pins = local[selected];
     if (
       !pins ||
@@ -148,7 +148,10 @@ const main = async () => {
   const updates = [];
   for (const [file, contents] of [
     ["stll-toolchain.json", migrated],
-    [".node-version", selected === target ? undefined : target + "\n"],
+    [
+      ".node-version",
+      target === undefined || selected === target ? undefined : target + "\n",
+    ],
   ] as const) {
     if (contents === undefined) continue;
     const path = join(root, file);
