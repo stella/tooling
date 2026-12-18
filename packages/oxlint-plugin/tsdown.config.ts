@@ -3,6 +3,7 @@ import { defineConfig } from "tsdown";
 export default defineConfig({
   entry: [
     "src/index.ts",
+    "src/baseline-cli.ts",
     "src/bun-test-hygiene.ts",
     "src/no-any-casts.ts",
     "src/no-dangerous-type-assertions.ts",
@@ -11,7 +12,7 @@ export default defineConfig({
     "src/no-raw-route-query-client.ts",
     "src/require-loader-prefetch.ts",
     "src/no-wall-clock-in-tests.ts",
-    "src/no-real-timer-waits-in-tests.ts",
+    "src/test-timing.ts",
     "src/no-unseeded-random-in-tests.ts",
     "src/no-real-network-in-tests.ts",
     "src/no-checkout-writes-in-tests.ts",

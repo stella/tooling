@@ -174,25 +174,25 @@ const races = async () => {
   const elapsed = Date.now();
   // oxlint-disable-next-line no-wall-clock-bound/no-wall-clock-bound -- fixture
   expect(elapsed).race(1);
-  // oxlint-disable-next-line no-wall-clock-bound/no-wall-clock-bound, no-real-timer-waits-in-tests/no-real-timer-waits-in-tests -- fixture
+  // oxlint-disable-next-line no-wall-clock-bound/no-wall-clock-bound, test-timing/no-real-time-wait -- fixture
   await Promise.race([closed.promise, Bun.sleep(200)]);
   // oxlint-disable-next-line no-wall-clock-bound/no-wall-clock-bound -- fixture
   await Promise.race([
     closed.promise,
-    // oxlint-disable-next-line no-real-timer-waits-in-tests/no-real-timer-waits-in-tests -- fixture
+    // oxlint-disable-next-line test-timing/no-real-time-wait -- fixture
     new Promise((resolve) => setTimeout(resolve, 200)),
   ]);
-  // oxlint-disable-next-line no-wall-clock-bound/no-wall-clock-bound, no-real-timer-waits-in-tests/no-real-timer-waits-in-tests -- fixture
+  // oxlint-disable-next-line no-wall-clock-bound/no-wall-clock-bound, test-timing/no-real-time-wait -- fixture
   await Promise.race([closed.promise, timerDelay(200)]);
   // oxlint-disable-next-line no-wall-clock-bound/no-wall-clock-bound -- fixture
   await Promise.race([closed.promise, sleep(200)]);
   // oxlint-disable-next-line no-wall-clock-bound/no-wall-clock-bound -- fixture
   await Promise.race([closed.promise, delay(200)]);
-  // oxlint-disable-next-line no-real-timer-waits-in-tests/no-real-timer-waits-in-tests -- fixture
+  // oxlint-disable-next-line test-timing/no-real-time-wait -- fixture
   const timeout = Bun.sleep(200);
   // oxlint-disable-next-line no-wall-clock-bound/no-wall-clock-bound -- fixture
   await Promise.race([closed.promise, timeout]);
-  // oxlint-disable-next-line no-real-timer-waits-in-tests/no-real-timer-waits-in-tests -- fixture
+  // oxlint-disable-next-line test-timing/no-real-time-wait -- fixture
   const setTimeoutPromise = new Promise((resolve) => setTimeout(resolve, 200));
   // oxlint-disable-next-line no-wall-clock-bound/no-wall-clock-bound -- fixture
   await Promise.race([closed.promise, setTimeoutPromise]);

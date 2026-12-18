@@ -82,8 +82,6 @@ export const routeQueryRules: {
 
 export const noWallClockInTestsPluginSpecifier =
   "@stll/oxlint-plugin/no-wall-clock-in-tests";
-export const noRealTimerWaitsInTestsPluginSpecifier =
-  "@stll/oxlint-plugin/no-real-timer-waits-in-tests";
 export const noUnseededRandomInTestsPluginSpecifier =
   "@stll/oxlint-plugin/no-unseeded-random-in-tests";
 export const noRealNetworkInTestsPluginSpecifier =
@@ -97,7 +95,6 @@ export const noWallClockBoundPluginSpecifier =
 // shrink-only test baseline.
 export const testReliabilityPluginSpecifiers: string[] = [
   noWallClockInTestsPluginSpecifier,
-  noRealTimerWaitsInTestsPluginSpecifier,
   noUnseededRandomInTestsPluginSpecifier,
   noRealNetworkInTestsPluginSpecifier,
   noCheckoutWritesInTestsPluginSpecifier,
@@ -106,18 +103,37 @@ export const testReliabilityPluginSpecifiers: string[] = [
 
 export const testReliabilityRules: {
   "no-wall-clock-in-tests/no-wall-clock-in-tests": "error";
-  "no-real-timer-waits-in-tests/no-real-timer-waits-in-tests": "error";
   "no-unseeded-random-in-tests/no-unseeded-random-in-tests": "error";
   "no-real-network-in-tests/no-real-network-in-tests": "error";
   "no-checkout-writes-in-tests/no-checkout-writes-in-tests": "error";
   "no-wall-clock-bound/no-wall-clock-bound": "error";
 } = {
   "no-wall-clock-in-tests/no-wall-clock-in-tests": "error",
-  "no-real-timer-waits-in-tests/no-real-timer-waits-in-tests": "error",
   "no-unseeded-random-in-tests/no-unseeded-random-in-tests": "error",
   "no-real-network-in-tests/no-real-network-in-tests": "error",
   "no-checkout-writes-in-tests/no-checkout-writes-in-tests": "error",
   "no-wall-clock-bound/no-wall-clock-bound": "error",
+} satisfies Rules;
+
+export const testTimingPluginSpecifier = "@stll/oxlint-plugin/test-timing";
+
+// Unlike the test-reliability rules, these check every file they are enabled
+// for, so test helpers outside test files can opt in: scope them to test
+// files in the configuration.
+export const testTimingPluginSpecifiers: string[] = [
+  testTimingPluginSpecifier,
+] satisfies JsPlugins;
+
+export const testTimingRules: {
+  "test-timing/no-literal-wait-timeout": "error";
+  "test-timing/no-polling-loop": "error";
+  "test-timing/no-real-time-wait": "error";
+  "test-timing/no-unreasoned-timeout": "error";
+} = {
+  "test-timing/no-literal-wait-timeout": "error",
+  "test-timing/no-polling-loop": "error",
+  "test-timing/no-real-time-wait": "error",
+  "test-timing/no-unreasoned-timeout": "error",
 } satisfies Rules;
 
 export const noObjectShapeMutationPluginSpecifier =

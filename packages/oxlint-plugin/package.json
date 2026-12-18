@@ -12,6 +12,9 @@
     "dist"
   ],
   "type": "module",
+  "bin": {
+    "stll-lint-baseline": "./dist/baseline-cli.mjs"
+  },
   "main": "dist/index.mjs",
   "types": "dist/index.d.mts",
   "exports": {
@@ -114,16 +117,16 @@
       },
       "default": "./dist/no-wall-clock-in-tests.mjs"
     },
-    "./no-real-timer-waits-in-tests": {
+    "./test-timing": {
       "import": {
-        "types": "./dist/no-real-timer-waits-in-tests.d.mts",
-        "default": "./dist/no-real-timer-waits-in-tests.mjs"
+        "types": "./dist/test-timing.d.mts",
+        "default": "./dist/test-timing.mjs"
       },
       "require": {
-        "types": "./dist/no-real-timer-waits-in-tests.d.cts",
-        "default": "./dist/no-real-timer-waits-in-tests.cjs"
+        "types": "./dist/test-timing.d.cts",
+        "default": "./dist/test-timing.cjs"
       },
-      "default": "./dist/no-real-timer-waits-in-tests.mjs"
+      "default": "./dist/test-timing.mjs"
     },
     "./no-unseeded-random-in-tests": {
       "import": {
@@ -199,11 +202,13 @@
     "build": "tsdown",
     "typecheck": "bun check --no-pretty --all --project=tsconfig.json"
   },
+  "dependencies": {
+    "oxc-parser": "0.161.0"
+  },
   "devDependencies": {
     "@oxlint/plugins": "1.93.0",
     "@stll/typescript-config": "workspace:*",
-    "@types/node": "26.6.11",
-    "oxc-parser": "0.161.0"
+    "@types/node": "26.6.11"
   },
   "peerDependencies": {
     "@oxlint/plugins": ">=1.93.0 <2",

@@ -36,6 +36,26 @@ export const isIdentifier = (
   return name === undefined || node.name === name;
 };
 
+export type SourceComment = { range: [number, number]; value: string };
+
+export const isSourceComment = (value: unknown): value is SourceComment =>
+  typeof value === "object" &&
+  value !== null &&
+  "value" in value &&
+  typeof value.value === "string" &&
+  "range" in value &&
+  Array.isArray(value.range) &&
+  value.range.length === 2 &&
+  value.range.every((offset) => typeof offset === "number");
+
+export const lineStartOf = (text: string, offset: number): number =>
+  text.lastIndexOf("\n", offset - 1) + 1;
+
+export const lineEndOf = (text: string, offset: number): number => {
+  const end = text.indexOf("\n", offset);
+  return end === -1 ? text.length : end;
+};
+
 export const isStringLiteral = (
   node: unknown,
 ): node is AstNode & { type: "Literal"; value: string } =>
@@ -342,12 +362,34 @@ const bindingFromVariable = (
     definition.type !== "Variable" ||
     !isAstNode(node) ||
     node.type !== "VariableDeclarator" ||
-    !isSingleAssignment(variable) ||
-    !isIdentifier(node.id)
+    !isSingleAssignment(variable)
   ) {
     return null;
   }
-  return resolveImportedExpressionForEnforcement(context, node.init, seen);
+  if (isIdentifier(node.id)) {
+    return resolveImportedExpressionForEnforcement(context, node.init, seen);
+  }
+  // `const { setTimeout: delay } = timers`, for a namespace import `timers`.
+  if (
+    !isAstNode(node.id) ||
+    node.id.type !== "ObjectPattern" ||
+    !Array.isArray(node.id.properties)
+  ) {
+    return null;
+  }
+  const property: unknown = node.id.properties.find(
+    (candidate) =>
+      isAstNode(candidate) &&
+      candidate.type === "Property" &&
+      candidate.computed !== true &&
+      candidate.value === definition.name,
+  );
+  return isAstNode(property)
+    ? memberOfNamespace(
+        resolveImportedExpressionForEnforcement(context, node.init, seen),
+        getPropertyName(property.key),
+      )
+    : null;
 };
 
 // The module export an expression evaluates to, or null for a local,

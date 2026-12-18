@@ -103,6 +103,7 @@ describe("readChangedLinesSettings", () => {
       {},
       { rules: [] },
       { rules: ["a/b"], base: "" },
+      { rules: ["a/b"], base: "--all" },
       { rules: ["a/b"], alwaysEnforce: "fixtures/" },
       { rules: ["a/b"], expiresAt: "2027-01-01" },
     ])
@@ -175,6 +176,9 @@ describe("changedLinesScopeAllows", () => {
     expect(() =>
       scope({ env: { STLL_LINT_FULL_SCOPE: "plugin/unknown" } }),
     ).toThrow("STLL_LINT_FULL_SCOPE names no rule");
+    expect(() => scope({ env: { STLL_LINT_BASE: "--all" } })).toThrow(
+      'STLL_LINT_BASE must be a git ref, not starting with "-"',
+    );
   });
 
   test("a missing base fails closed", () => {

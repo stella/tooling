@@ -8,7 +8,18 @@ import {
   routeQueryRules,
   testReliabilityPluginSpecifiers,
   testReliabilityRules,
+  testTimingPluginSpecifiers,
 } from "./packages/oxlint-plugin/src/index";
+
+const TEST_TIMING_FIXTURES =
+  "packages/oxlint-plugin/fixtures/__tests__/test-timing";
+// Module options take a package name or a path from the repository root.
+const fixtureSleepModules = [
+  { module: "@fixture/sleep", name: "sleep" },
+  { module: `./${TEST_TIMING_FIXTURES}/helpers/sleep`, name: "sleep" },
+  { module: `./${TEST_TIMING_FIXTURES}/helpers/nap`, name: "default" },
+];
+const fixturePlaywrightHelpers = [`./${TEST_TIMING_FIXTURES}/helpers/test.ts`];
 
 const unsafeAnyOff = Object.fromEntries(
   Object.keys(unsafeAnyRules).map((rule) => [rule, "off" as const]),
@@ -25,6 +36,7 @@ export default library({
     ...portableSafetyPluginSpecifiers,
     ...routeQueryPluginSpecifiers,
     ...testReliabilityPluginSpecifiers,
+    ...testTimingPluginSpecifiers,
   ],
   overrides: [
     {
@@ -114,6 +126,105 @@ export default library({
         "bun-test-hygiene/no-disabled-tests": [
           "error",
           { strict: { envGates: ["FIXTURE_RUN_DATABASE_TESTS"] } },
+        ],
+      },
+    },
+    // Each test-timing fixture enables only the rule it covers, with the
+    // options its header names.
+    {
+      files: [
+        "packages/oxlint-plugin/fixtures/__tests__/no-wall-clock-bound.fixture.ts",
+      ],
+      rules: { "test-timing/no-real-time-wait": "error" },
+    },
+    {
+      files: [`${TEST_TIMING_FIXTURES}/real-time-wait*.fixture.ts`],
+      rules: {
+        "test-timing/no-real-time-wait": [
+          "error",
+          { sleepModules: fixtureSleepModules },
+        ],
+      },
+    },
+    {
+      files: [
+        `${TEST_TIMING_FIXTURES}/real-time-wait-installer-fake-timers.fixture.ts`,
+      ],
+      rules: {
+        "test-timing/no-real-time-wait": [
+          "error",
+          {
+            sleepModules: fixtureSleepModules,
+            fakeTimerInstallers: [
+              { module: "@fixture/clock", name: "installClock" },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      files: [`${TEST_TIMING_FIXTURES}/polling-loop*.fixture.ts`],
+      rules: {
+        "test-timing/no-polling-loop": [
+          "error",
+          { sleepModules: fixtureSleepModules },
+        ],
+      },
+    },
+    {
+      files: [`${TEST_TIMING_FIXTURES}/unreasoned-timeout.fixture.ts`],
+      rules: {
+        "test-timing/no-unreasoned-timeout": [
+          "error",
+          {
+            allowedTimeoutHelpers: [
+              {
+                module: "@fixture/property-testing",
+                name: "propertyTestTimeout",
+              },
+              {
+                module: "@fixture/property-testing",
+                name: "propertyTestDefaultTimeout",
+              },
+            ],
+            fixtureFactories: [
+              { module: "@fixture/test-state", name: "createTestState" },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      files: [
+        `${TEST_TIMING_FIXTURES}/unreasoned-timeout-defaults.fixture.ts`,
+        `${TEST_TIMING_FIXTURES}/unreasoned-timeout-playwright.fixture.ts`,
+      ],
+      rules: { "test-timing/no-unreasoned-timeout": "error" },
+    },
+    {
+      files: [`${TEST_TIMING_FIXTURES}/unreasoned-timeout-options.fixture.ts`],
+      rules: {
+        "test-timing/no-unreasoned-timeout": [
+          "error",
+          {
+            defaultTimeoutMs: 10_000,
+            playwrightTestModules: fixturePlaywrightHelpers,
+          },
+        ],
+      },
+    },
+    {
+      files: [`${TEST_TIMING_FIXTURES}/literal-wait-timeout.fixture.ts`],
+      rules: { "test-timing/no-literal-wait-timeout": "error" },
+    },
+    {
+      files: [
+        `${TEST_TIMING_FIXTURES}/literal-wait-timeout-options.fixture.ts`,
+      ],
+      rules: {
+        "test-timing/no-literal-wait-timeout": [
+          "error",
+          { playwrightExpectModules: fixturePlaywrightHelpers },
         ],
       },
     },

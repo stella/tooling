@@ -562,10 +562,16 @@ TanStack Query client calls and keeps pending components synchronous.
 
 Test suites add `bunTestHygieneRules` (no focused, disabled or identically
 titled tests, no `.resolves`/`.rejects` matchers, no forced database drops)
-and `testReliabilityRules` (no wall clock, real timer waits, unseeded
-randomness, real network or checkout writes in tests, and no assertions on
-measured time or timer races) the same way, with
-`bunTestHygienePluginSpecifiers` and `testReliabilityPluginSpecifiers`.
+and `testReliabilityRules` (no wall clock, unseeded randomness, real network
+or checkout writes in tests, and no assertions on measured time or timer
+races) the same way, with `bunTestHygienePluginSpecifiers` and
+`testReliabilityPluginSpecifiers`. `testTimingRules` (no real-time waits,
+polling loops, unreasoned raised timeouts or literal wait timeouts), with
+`testTimingPluginSpecifiers`, check every file they are enabled for, so scope
+them to test files and test helpers in an `overrides` entry. Their options
+name a project's own sleep helpers, timeout helpers and Playwright modules,
+each by package name or by a path relative to the directory oxlint runs in;
+a path matches every import that resolves to the same file.
 `@stll/test-kit` provides the replacements those rules point to.
 
 When using `no-unsafe-inner-html`, disable the blanket `react/no-danger` rule.
