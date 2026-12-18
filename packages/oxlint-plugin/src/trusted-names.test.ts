@@ -13,10 +13,12 @@ import { parseSync } from "oxc-parser";
 // decides that a name is a global or a framework export.
 const OWNERS = {
   // Spies, module mocks and retrying queries are matched by the name they
-  // are declared under; matching a query by name only reports more. Real
-  // timer helpers are matched by their import.
+  // are declared under; matching a query by name only reports more.
   "bun-test-hygiene.ts": ["bindingName"],
-  // Calls on `jest` and `vi` are matched by import or as globals.
+  // Fake-timer installs and restores are matched through trusted references
+  // (imports, globals, and locals that alias them).
+  "fake-timers.ts": [],
+  // Calls on `jest` and `vi` are matched through fake-timers.ts.
   "no-dropped-fake-timers.ts": [],
   // Locals are followed to the values they are declared and assigned with;
   // another module's exports are read by their declared names.
@@ -50,6 +52,7 @@ const UTILS_WITHOUT_NAMES = new Set([
   "isStringLiteral",
   "lineEndOf",
   "lineStartOf",
+  "NAMESPACE_IMPORT",
   "staticStringValue",
   "unwrapExpression",
 ]);

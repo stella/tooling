@@ -152,6 +152,30 @@ export const includesExport = (
       importMatches(entry.module, binding.source, importer),
   );
 
+/** The `imported` of a default import, and the `name` that configures one. */
+export const DEFAULT_EXPORT_NAME = "default";
+
+// A default export is called under the name its import gives it, so any
+// default import may bring one in.
+const DEFAULT_IMPORT = /\bimport\s+[\p{L}_$][\p{L}\p{N}_$]*\s*(?:,|from\b)/u;
+
+/**
+ * Whether the file text can use one of `entries`: its export name appears
+ * (imported by name, as a namespace or default-export member, or renamed in
+ * the import), or, for a default export, the file has a default import or
+ * spells `default` (`import { default as nap }`). A
+ * prefilter built on it skips only files that cannot use an entry.
+ */
+export const mentionsConfiguredExport = (
+  text: string,
+  entries: readonly ConfiguredExport[],
+): boolean =>
+  entries.some(({ imported }) =>
+    imported === DEFAULT_EXPORT_NAME
+      ? DEFAULT_IMPORT.test(text) || text.includes(DEFAULT_EXPORT_NAME)
+      : text.includes(imported),
+  );
+
 // --- Readers -------------------------------------------------------------------
 
 export const moduleExportListSchema: JsonSchema = {

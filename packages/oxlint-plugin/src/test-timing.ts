@@ -121,14 +121,22 @@
 
 import type { Plugin } from "@oxlint/plugins";
 
+import {
+  FAKE_TIMER_OPTION,
+  type FakeTimerLookup,
+  installsFakeTimers,
+  readFakeTimerOption,
+} from "./fake-timers.ts";
 import { definePlugin } from "./plugin.ts";
 import {
   type ConfiguredExport,
   type ConfiguredModule,
+  DEFAULT_EXPORT_NAME,
   type ImportedBinding,
   includesExport,
   includesModule,
   type JsonSchema,
+  mentionsConfiguredExport,
   moduleExportListSchema,
   optionsRecord,
   readModuleExportList,
@@ -190,17 +198,12 @@ const readSleepModules = (rule: string, { raw, cwd }: OptionInput) =>
     ],
   );
 
-const FAKE_TIMER_INSTALLERS_OPTION = "fakeTimerInstallers";
-const DEFAULT_FAKE_TIMER_INSTALLERS = [
-  { module: "@stll/test-kit", name: "useFakeTimers" },
-];
-
 const realTimeWaitSchema: JsonSchema[] = [
   {
     type: "object",
     properties: {
       [SLEEP_MODULES_OPTION]: moduleExportListSchema,
-      [FAKE_TIMER_INSTALLERS_OPTION]: moduleExportListSchema,
+      [FAKE_TIMER_OPTION.installers]: moduleExportListSchema,
     },
     additionalProperties: false,
   },
@@ -218,16 +221,17 @@ const readRealTimeWaitOptions = ({
   const label = `test-timing/${REAL_TIME_WAIT_RULE}`;
   const options = optionsRecord(label, raw, [
     SLEEP_MODULES_OPTION,
-    FAKE_TIMER_INSTALLERS_OPTION,
+    FAKE_TIMER_OPTION.installers,
   ]);
   return {
     sleeps: readModuleExportList(
       { label: `${label}: \`${SLEEP_MODULES_OPTION}\``, cwd },
       options[SLEEP_MODULES_OPTION],
     ),
-    fakeTimerInstallers: readModuleExportList(
-      { label: `${label}: \`${FAKE_TIMER_INSTALLERS_OPTION}\``, cwd },
-      options[FAKE_TIMER_INSTALLERS_OPTION] ?? DEFAULT_FAKE_TIMER_INSTALLERS,
+    fakeTimerInstallers: readFakeTimerOption(
+      { label: `${label}: \`${FAKE_TIMER_OPTION.installers}\``, cwd },
+      FAKE_TIMER_OPTION.installers,
+      options[FAKE_TIMER_OPTION.installers],
     ),
   };
 };
@@ -580,8 +584,6 @@ const SCHEDULER = "scheduler";
 const SCHEDULER_WAIT = "wait";
 const WAIT_FOR_TIMEOUT = "waitForTimeout";
 
-const DEFAULT_EXPORT = "default";
-
 const UTIL_MODULES: ReadonlySet<string> = new Set(["node:util", "util"]);
 const PROMISIFY = "promisify";
 // The timer `promisify` turns into a promise through its custom
@@ -606,7 +608,9 @@ const isPromisify = (context: ScopeContext, callee: unknown): boolean => {
     context,
     expression.object,
   );
-  return owner?.imported === DEFAULT_EXPORT && UTIL_MODULES.has(owner.source);
+  return (
+    owner?.imported === DEFAULT_EXPORT_NAME && UTIL_MODULES.has(owner.source)
+  );
 };
 
 // `promisify(setTimeout)`, called in place or through a never-reassigned
@@ -771,88 +775,6 @@ const realTimeWait = (
     : null;
 };
 
-const FAKE_TIMER_FRAMEWORKS: ReadonlyMap<string, ReadonlySet<string>> = new Map(
-  [
-    ["bun:test", new Set(["jest"])],
-    ["@jest/globals", new Set(["jest"])],
-    ["vitest", new Set(["vi", "vitest"])],
-  ],
-);
-const FAKE_TIMER_GLOBALS = ["jest", "vi"] as const;
-const FAKE_TIMER_INSTALL = "useFakeTimers";
-
-type MethodReference = { owner: unknown; method: string | null };
-
-// The object and method a callee reads: `owner.method`, or a local bound to
-// one (`const { method } = owner`, `const m = owner.method`).
-const methodReference = (
-  context: ScopeContext,
-  callee: AstNode,
-): MethodReference | null => {
-  if (callee.type === "MemberExpression") {
-    return { owner: callee.object, method: memberPropertyName(callee) };
-  }
-  const binding = declaredBinding(context, callee);
-  if (binding === null) {
-    return null;
-  }
-  if (binding.key !== null) {
-    return { owner: binding.init, method: binding.key };
-  }
-  const init = unwrapExpression(binding.init);
-  return isAstNode(init) && init.type === "MemberExpression"
-    ? { owner: init.object, method: memberPropertyName(init) }
-    : null;
-};
-
-type FakeTimerLookup = {
-  context: ScopeContext;
-  importer: string;
-  installers: readonly ConfiguredExport[];
-};
-
-// `jest.useFakeTimers()`, `vi.useFakeTimers()` (also destructured or
-// aliased), or a `fakeTimerInstallers` function: the file replaces the
-// global timers, so a `setTimeout`-built wait in it runs when the test
-// advances them.
-const installsFakeTimers = (
-  { context, importer, installers }: FakeTimerLookup,
-  node: unknown,
-): boolean => {
-  if (!isAstNode(node) || node.type !== "CallExpression") {
-    return false;
-  }
-  const callee = unwrapExpression(node.callee);
-  if (!isAstNode(callee)) {
-    return false;
-  }
-  if (
-    includesExport(
-      installers,
-      resolveImportedExpressionForEnforcement(context, callee),
-      importer,
-    )
-  ) {
-    return true;
-  }
-  const reference = methodReference(context, callee);
-  if (reference?.method !== FAKE_TIMER_INSTALL) {
-    return false;
-  }
-  const owner = resolveImportedExpressionForEnforcement(
-    context,
-    reference.owner,
-  );
-  if (owner !== null) {
-    return (
-      FAKE_TIMER_FRAMEWORKS.get(owner.source)?.has(owner.imported) === true
-    );
-  }
-  return FAKE_TIMER_GLOBALS.some((name) =>
-    isTrustedGlobal(context, reference.owner, name),
-  );
-};
-
 // Every name `realTimeWait` matches by. Each form it reports spells one of
 // them in the file: the call itself, or the alias, destructuring or import
 // it reaches the wait through.
@@ -865,11 +787,6 @@ const WAIT_NAMES: readonly string[] = [
   WAIT_FOR_TIMEOUT,
 ];
 
-// A default export is called under the name its import gives it, so any
-// default import may bring in a default-exported sleep helper; the other
-// spellings (`import { default as nap }`, `helpers.default`) name it.
-const DEFAULT_IMPORT = /\bimport\s+[\p{L}_$][\p{L}\p{N}_$]*\s*(?:,|from\b)/u;
-
 // The prefilter of a wait rule: whether the file text can hold a wait. A
 // file skipped here is never visited, so the names come from the tables the
 // rule matches with, never from a hand-kept list.
@@ -879,11 +796,7 @@ const mentionsWait = (
   sleeps: readonly ConfiguredExport[],
 ): boolean =>
   names.some((name) => text.includes(name)) ||
-  sleeps.some(({ imported }) =>
-    imported === DEFAULT_EXPORT
-      ? DEFAULT_IMPORT.test(text) || text.includes(DEFAULT_EXPORT)
-      : text.includes(imported),
-  );
+  mentionsConfiguredExport(text, sleeps);
 
 // --- Polling loops -----------------------------------------------------------
 

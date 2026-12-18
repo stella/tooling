@@ -316,7 +316,8 @@ export const stableInitializer = (variable: Variable): AstNode | null => {
 };
 
 type ImportedBinding = { source: string; imported: string };
-const NAMESPACE_IMPORT = "*";
+/** The `imported` of a namespace import (`import * as ns`). */
+export const NAMESPACE_IMPORT = "*";
 
 const memberOfNamespace = (
   base: ImportedBinding | null,

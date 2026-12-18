@@ -23,6 +23,13 @@ bunVi.clearAllTimers();
 // oxlint-disable-next-line no-dropped-fake-timers/no-dropped-fake-timers, typescript/dot-notation -- the computed key is the case under test
 bt.vi["clearAllTimers"]();
 
+const { useRealTimers } = jest;
+const dropAll = vi.clearAllTimers;
+// oxlint-disable-next-line no-dropped-fake-timers/no-dropped-fake-timers
+useRealTimers();
+// oxlint-disable-next-line no-dropped-fake-timers/no-dropped-fake-timers
+dropAll();
+
 declare const page: { clock: { clearAllTimers: () => void } };
 const scheduler = { useRealTimers: () => undefined };
 

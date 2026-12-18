@@ -147,6 +147,13 @@ export default library({
                 name: "backToRealTime",
               },
             ],
+            fakeTimerInstallers: [
+              {
+                module:
+                  "./packages/oxlint-plugin/fixtures/__tests__/fake-timers/clock.ts",
+                name: "toFakeTime",
+              },
+            ],
           },
         ],
       },

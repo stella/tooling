@@ -87,6 +87,7 @@ import {
   isIdentifierReference,
   isStringLiteral,
   memberPropertyName,
+  NAMESPACE_IMPORT,
   resolveImportedExpressionForEnforcement,
   resolveVariable,
   unwrapExpression,
@@ -96,7 +97,6 @@ import type { AstNode, ScopeContext } from "./utils.ts";
 const RULE = "no-direct-test-state";
 const FIXTURE_EXPORT = "createTestState";
 const BUN_TEST_MODULE = "bun:test";
-const NAMESPACE_IMPORT = "*";
 const DEFAULT_IMPORT = "default";
 
 // `Bun.env` is `process.env`; either global, or its module, owns `env`.

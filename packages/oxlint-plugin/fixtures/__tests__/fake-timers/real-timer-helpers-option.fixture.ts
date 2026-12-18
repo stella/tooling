@@ -1,11 +1,11 @@
-// `no-wait-for-under-fake-timers` with `realTimerHelpers` naming
-// `./clock.ts`: the configured helper restores real timers, and test-kit's
-// default helper no longer does.
+// `no-wait-for-under-fake-timers` with `realTimerHelpers` and
+// `fakeTimerInstallers` naming `./clock.ts`: the configured helpers restore
+// and install, and test-kit's default helpers no longer do.
 
 import { describe, jest, test } from "bun:test";
-import { restoreRealTimers } from "@stll/test-kit";
+import { restoreRealTimers, useFakeTimers } from "@stll/test-kit";
 
-import { backToRealTime } from "./clock.js";
+import { backToRealTime, toFakeTime } from "./clock.js";
 
 declare const waitFor: (check: () => boolean) => Promise<void>;
 
@@ -23,6 +23,22 @@ describe("the default helper, not configured", () => {
     jest.useFakeTimers();
     restoreRealTimers();
     // oxlint-disable-next-line bun-test-hygiene/no-wait-for-under-fake-timers
+    await waitFor(() => true);
+  });
+});
+
+describe("the configured installer", () => {
+  test("unsafe", async () => {
+    toFakeTime();
+    // oxlint-disable-next-line bun-test-hygiene/no-wait-for-under-fake-timers
+    await waitFor(() => true);
+  });
+});
+
+describe("the default installer, not configured", () => {
+  test("real", async () => {
+    useFakeTimers();
+    // expect-clean: bun-test-hygiene/no-wait-for-under-fake-timers
     await waitFor(() => true);
   });
 });

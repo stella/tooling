@@ -9,42 +9,29 @@
 // the pending timeouts first.
 //
 // no-dropped-fake-timers
-//   Flagged: `useRealTimers()` and `clearAllTimers()` on the `jest` of
-//     `bun:test` or `@jest/globals` and the `vi` of `bun:test` or `vitest`
-//     (named, aliased or a namespace member), also `vitest`'s `vitest`, and
-//     on an undeclared global `jest` or `vi`.
+//   Flagged: `useRealTimers()` and `clearAllTimers()` on a test framework's
+//     timer object (see `timerMethod` in fake-timers.ts): the `jest` of
+//     `bun:test` or `@jest/globals`, the `vi` of `bun:test` or `vitest`,
+//     `vitest`'s `vitest`, or an undeclared global `jest` or `vi`, also
+//     through an alias or a local read off it
+//     (`const { useRealTimers } = jest`).
 //   Allowed: `restoreRealTimers()`, `jest.runOnlyPendingTimers()`, and the
 //     same method names on any other object.
-//   Out of scope: a method read off `jest` into a local
-//     (`const { useRealTimers } = jest`).
 //
 // The rule checks every file it is enabled for; scope it to test files and
 // test helpers in the configuration.
 
 import type { Plugin } from "@oxlint/plugins";
 
+import { REAL_TIMER_RESTORE, timerMethod } from "./fake-timers.ts";
 import { definePlugin } from "./plugin.ts";
-import { trustedGlobalName } from "./trusted-names.ts";
-import {
-  isAstNode,
-  memberPropertyName,
-  resolveImportedExpressionForEnforcement,
-  unwrapExpression,
-} from "./utils.ts";
 
 const RULE = "no-dropped-fake-timers";
 
 const DROPPING_METHODS: ReadonlySet<string> = new Set([
-  "useRealTimers",
+  REAL_TIMER_RESTORE,
   "clearAllTimers",
 ]);
-
-const TIMER_OWNERS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
-  ["bun:test", new Set(["jest", "vi"])],
-  ["@jest/globals", new Set(["jest"])],
-  ["vitest", new Set(["vi", "vitest"])],
-]);
-const TIMER_GLOBALS: ReadonlySet<string> = new Set(["jest", "vi"]);
 
 const plugin: Plugin = definePlugin({
   meta: { name: RULE },
@@ -58,26 +45,10 @@ const plugin: Plugin = definePlugin({
         },
       },
       createOnce(context) {
-        const isTimerOwner = (node: unknown): boolean => {
-          const owner = resolveImportedExpressionForEnforcement(context, node);
-          if (owner !== null) {
-            return TIMER_OWNERS.get(owner.source)?.has(owner.imported) === true;
-          }
-          const global = trustedGlobalName(context, node);
-          return global !== null && TIMER_GLOBALS.has(global);
-        };
         return {
           CallExpression(node) {
-            const callee = unwrapExpression(node.callee);
-            if (!isAstNode(callee) || callee.type !== "MemberExpression") {
-              return;
-            }
-            const method = memberPropertyName(callee);
-            if (
-              method === null ||
-              !DROPPING_METHODS.has(method) ||
-              !isTimerOwner(callee.object)
-            ) {
+            const method = timerMethod(context, node.callee);
+            if (method === null || !DROPPING_METHODS.has(method)) {
               return;
             }
             context.report({

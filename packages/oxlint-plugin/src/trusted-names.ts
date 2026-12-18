@@ -13,6 +13,8 @@ import {
   isAstNode,
   isIdentifierReference,
   memberPropertyName,
+  NAMESPACE_IMPORT,
+  resolveImportedExpressionForEnforcement,
   resolveVariable,
   stableInitializer,
   unwrapExpression,
@@ -62,37 +64,76 @@ const GLOBAL_OBJECTS: ReadonlySet<string> = new Set([
   "self",
 ]);
 
-const globalMember = (
-  owner: readonly string[] | null,
+export const REFERENCE_ROOT = { global: "global", import: "import" } as const;
+
+/** Where a trusted reference starts: the global object, or an import. */
+export type ReferenceRoot =
+  | { type: typeof REFERENCE_ROOT.global }
+  | { type: typeof REFERENCE_ROOT.import; source: string; imported: string };
+
+/** A trusted root and the properties read off it. */
+export type TrustedReference = {
+  root: ReferenceRoot;
+  path: readonly string[];
+};
+
+const memberOf = (
+  owner: TrustedReference | null,
   key: string | null,
-): readonly string[] | null => {
+): TrustedReference | null => {
   if (owner === null || key === null) {
     return null;
   }
-  return owner.length === 0 && GLOBAL_OBJECTS.has(key) ? [] : [...owner, key];
+  const { root, path } = owner;
+  if (path.length === 0) {
+    switch (root.type) {
+      case REFERENCE_ROOT.global:
+        if (GLOBAL_OBJECTS.has(key)) {
+          return owner;
+        }
+        break;
+      case REFERENCE_ROOT.import:
+        // A namespace import's member is the module's export.
+        if (root.imported === NAMESPACE_IMPORT) {
+          return {
+            root: {
+              type: REFERENCE_ROOT.import,
+              source: root.source,
+              imported: key,
+            },
+            path: [],
+          };
+        }
+        break;
+      default:
+        root satisfies never;
+    }
+  }
+  return { root, path: [...path, key] };
 };
 
 /**
- * The global a value is, as a property path from the global object, or null
- * when it is anything else: `["Bun", "sleep"]` for `Bun.sleep`,
- * `globalThis.Bun.sleep`, `const s = Bun.sleep` and `const { sleep } = Bun`;
- * `[]` for the global object. Aliases and destructuring are followed through
- * never-reassigned locals; any other local, parameter or import is not a
- * global.
+ * What a value is, as a trusted root and a property path from it, or null
+ * when it is anything else. The root is the global object (`Bun.sleep`,
+ * `globalThis.Bun.sleep`) or an import (`jest.useFakeTimers` with `jest`
+ * from "bun:test"; a namespace member is the export itself). Aliases
+ * (`const s = Bun.sleep`) and destructuring (`const { sleep } = Bun`) are
+ * followed through never-reassigned locals; any other local or parameter is
+ * not trusted.
  */
-export const trustedGlobalPath = (
+export const resolveTrustedReference = (
   context: ScopeContext,
   node: unknown,
   seen: Set<unknown> = new Set(),
-): readonly string[] | null => {
+): TrustedReference | null => {
   const expression = unwrapExpression(node);
   if (!isAstNode(expression) || seen.has(expression)) {
     return null;
   }
   seen.add(expression);
   if (expression.type === "MemberExpression") {
-    return globalMember(
-      trustedGlobalPath(context, expression.object, seen),
+    return memberOf(
+      resolveTrustedReference(context, expression.object, seen),
       memberPropertyName(expression),
     );
   }
@@ -101,14 +142,26 @@ export const trustedGlobalPath = (
   }
   const variable = resolveVariable(context, expression);
   if (variable === null || variable.defs.length === 0) {
-    return GLOBAL_OBJECTS.has(expression.name) ? [] : [expression.name];
+    return {
+      root: { type: REFERENCE_ROOT.global },
+      path: GLOBAL_OBJECTS.has(expression.name) ? [] : [expression.name],
+    };
+  }
+  const definition = variable.defs.at(0);
+  if (definition?.type === "ImportBinding") {
+    const binding = resolveImportedExpressionForEnforcement(
+      context,
+      expression,
+    );
+    return binding === null
+      ? null
+      : { root: { type: REFERENCE_ROOT.import, ...binding }, path: [] };
   }
   const alias = stableInitializer(variable);
   if (alias !== null) {
-    return trustedGlobalPath(context, alias, seen);
+    return resolveTrustedReference(context, alias, seen);
   }
-  // `const { sleep } = Bun`, `const { setTimeout: wait } = globalThis`.
-  const definition = variable.defs.at(0);
+  // `const { sleep } = Bun`, `const { useFakeTimers } = jest`.
   const declarator: unknown = definition?.node;
   if (
     variable.defs.length !== 1 ||
@@ -132,11 +185,25 @@ export const trustedGlobalPath = (
       candidate.value === definition.name,
   );
   return isAstNode(property)
-    ? globalMember(
-        trustedGlobalPath(context, declarator.init, seen),
+    ? memberOf(
+        resolveTrustedReference(context, declarator.init, seen),
         getPropertyName(property.key),
       )
     : null;
+};
+
+/**
+ * The global a value is, as a property path from the global object, or null
+ * when it is anything else: `["Bun", "sleep"]` for `Bun.sleep`,
+ * `globalThis.Bun.sleep`, `const s = Bun.sleep` and `const { sleep } = Bun`;
+ * `[]` for the global object.
+ */
+export const trustedGlobalPath = (
+  context: ScopeContext,
+  node: unknown,
+): readonly string[] | null => {
+  const reference = resolveTrustedReference(context, node);
+  return reference?.root.type === REFERENCE_ROOT.global ? reference.path : null;
 };
 
 /** Whether `node` is the global at `path` (see `trustedGlobalPath`). */

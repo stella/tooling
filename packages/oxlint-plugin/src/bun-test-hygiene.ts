@@ -87,7 +87,7 @@
 //   A test whose assertion becomes true through asynchronous work can
 //   therefore race its own application timeout. Tests drive the fake clock in
 //   `act`, then use a synchronous query or assertion. The rule follows
-//   `jest.useFakeTimers()` and `vi.useFakeTimers()` in a test callback and in
+//   fake-timer installations (see fake-timers.ts) in a test callback and in
 //   enclosing `beforeAll`/`beforeEach` callbacks, in hook execution order,
 //   and takes the clock state at the wait: the last installation, or the
 //   last real-timer restoration that is a direct statement of the test (or
@@ -95,21 +95,25 @@
 //   not count, except an installation later in a loop around the wait,
 //   which the next pass runs under. It fails closed: a restoration in a
 //   nested block and installations in exclusive branches count as possibly
-//   leaving fake timers active. A restoration is `jest.useRealTimers()`,
-//   `vi.useRealTimers()`, or a call to a helper the `realTimerHelpers` option
-//   names, resolved through its import (default `[{ module: "@stll/test-kit",
-//   name: "restoreRealTimers" }]`); a local function of the same name is none.
+//   leaving fake timers active. Installations and restorations are those
+//   fake-timers.ts recognises, with its `fakeTimerInstallers` and
+//   `realTimerHelpers` options; a local function of the same name is none.
+//   The rule skips a file that spells neither a retrying query nor an
+//   installation, from the same tables.
 
 import { type Plugin } from "@oxlint/plugins";
 
-import { definePlugin } from "./plugin.ts";
 import {
-  type ConfiguredExport,
-  includesExport,
-  moduleExportListSchema,
-  optionsRecord,
-  readModuleExportList,
-} from "./rule-options.ts";
+  FAKE_TIMER_OPTION,
+  type FakeTimerOption,
+  installsFakeTimers,
+  mentionsFakeTimerInstall,
+  readFakeTimerOption,
+  type RealTimerLookup,
+  restoresRealTimers,
+} from "./fake-timers.ts";
+import { definePlugin } from "./plugin.ts";
+import { moduleExportListSchema, optionsRecord } from "./rule-options.ts";
 import {
   aliasInitializer,
   isTrustedGlobal,
@@ -182,15 +186,20 @@ const TEST_FRAMEWORK_MODULES = new Set([
   "vitest",
   "@jest/globals",
 ]);
-const FAKE_TIMER_OWNERS = new Set(["jest", "vi"]);
-const FAKE_TIMER_INSTALL = "useFakeTimers";
-const REAL_TIMER_RESTORE = "useRealTimers";
-const REAL_TIMER_HELPERS_OPTION = "realTimerHelpers";
-const DEFAULT_REAL_TIMER_HELPERS = [
-  { module: "@stll/test-kit", name: "restoreRealTimers" },
-];
-const RETRYING_QUERY = /^(?:waitFor|waitForElementToBeRemoved|findBy[A-Z].*)$/u;
-const FAKE_TIMER_PREFILTER = /useFakeTimers|waitFor|findBy/u;
+// Testing Library's retrying queries: these waits and every `findBy*`.
+const RETRYING_WAITS: ReadonlySet<string> = new Set([
+  "waitFor",
+  "waitForElementToBeRemoved",
+]);
+const FIND_QUERY_PREFIX = "findBy";
+const FIND_QUERY = new RegExp(`^${FIND_QUERY_PREFIX}[A-Z]`, "u");
+const isRetryingQuery = (name: string) =>
+  RETRYING_WAITS.has(name) || FIND_QUERY.test(name);
+// A report needs a retrying query, matched by its name, and an
+// installation, so a file spelling either one not at all is skipped.
+const mentionsRetryingQuery = (text: string) =>
+  text.includes(FIND_QUERY_PREFIX) ||
+  [...RETRYING_WAITS].some((name) => text.includes(name));
 const LOOP_TYPES: ReadonlySet<string> = new Set([
   "DoWhileStatement",
   "ForInStatement",
@@ -1383,34 +1392,6 @@ const testFrameworkExport = (
   return reference?.type === TRUSTED.global ? reference.globalName : null;
 };
 
-// The framework object a timer call goes through: `jest` for
-// `jest.useFakeTimers()`.
-const timerFrameworkExport = (
-  context: ScopeContext,
-  callee: unknown,
-): string | null => {
-  const expression = unwrapExpression(callee);
-  return isAstNode(expression) && expression.type === "MemberExpression"
-    ? testFrameworkExport(context, expression.object)
-    : null;
-};
-
-// The helpers that return to real timers, by import: a local function that
-// shares a helper's name restores nothing.
-const readRealTimerHelpers = (
-  raw: unknown,
-  cwd: string,
-): readonly ConfiguredExport[] => {
-  const label = "bun-test-hygiene/no-wait-for-under-fake-timers";
-  const value = optionsRecord(label, raw, [REAL_TIMER_HELPERS_OPTION])[
-    REAL_TIMER_HELPERS_OPTION
-  ];
-  return readModuleExportList(
-    { label: `${label}: \`${REAL_TIMER_HELPERS_OPTION}\``, cwd },
-    value === undefined ? DEFAULT_REAL_TIMER_HELPERS : value,
-  );
-};
-
 const plugin: Plugin = definePlugin({
   meta: { name: "bun-test-hygiene" },
   rules: {
@@ -1468,7 +1449,10 @@ const plugin: Plugin = definePlugin({
         schema: [
           {
             type: "object",
-            properties: { [REAL_TIMER_HELPERS_OPTION]: moduleExportListSchema },
+            properties: {
+              [FAKE_TIMER_OPTION.installers]: moduleExportListSchema,
+              [FAKE_TIMER_OPTION.restorers]: moduleExportListSchema,
+            },
             additionalProperties: false,
           },
         ],
@@ -1484,7 +1468,12 @@ const plugin: Plugin = definePlugin({
         const hooks: { callback: AstNode; kind: HookExport }[] = [];
         const suiteCallbacks: AstNode[] = [];
         const ownerCallbacks: AstNode[] = [];
-        let realTimerHelpers: readonly ConfiguredExport[] = [];
+        let timerLookup: RealTimerLookup = {
+          context,
+          importer: "",
+          installers: [],
+          restorers: [],
+        };
 
         const startsBefore = (candidate: AstNode, node: AstNode) =>
           candidate.range[0] < node.range[0];
@@ -1546,32 +1535,41 @@ const plugin: Plugin = definePlugin({
             hooks.length = 0;
             suiteCallbacks.length = 0;
             ownerCallbacks.length = 0;
-            realTimerHelpers = readRealTimerHelpers(
+            const label = "bun-test-hygiene/no-wait-for-under-fake-timers";
+            const options = optionsRecord(
+              label,
               context.options.at(0),
-              context.cwd,
+              Object.values(FAKE_TIMER_OPTION),
             );
-            return FAKE_TIMER_PREFILTER.test(context.sourceCode.text);
+            const read = (option: FakeTimerOption) =>
+              readFakeTimerOption(
+                { label: `${label}: \`${option}\``, cwd: context.cwd },
+                option,
+                options[option],
+              );
+            timerLookup = {
+              context,
+              importer: context.filename,
+              installers: read(FAKE_TIMER_OPTION.installers),
+              restorers: read(FAKE_TIMER_OPTION.restorers),
+            };
+            const { text } = context.sourceCode;
+            return (
+              mentionsRetryingQuery(text) &&
+              mentionsFakeTimerInstall(text, timerLookup.installers)
+            );
           },
           CallExpression(node) {
             if (!isAstNode(node)) {
               return;
             }
-            const property = memberPropertyName(node.callee);
-            const calleeName = bindingName(node.callee) ?? property;
-            const owner = timerFrameworkExport(context, node.callee);
-            const isTimerOwner = owner !== null && FAKE_TIMER_OWNERS.has(owner);
-            if (property === FAKE_TIMER_INSTALL && isTimerOwner) {
+            const calleeName =
+              bindingName(node.callee) ?? memberPropertyName(node.callee);
+            if (installsFakeTimers(timerLookup, node)) {
               fakeTimerCalls.push(node);
               return;
             }
-            if (
-              (property === REAL_TIMER_RESTORE && isTimerOwner) ||
-              includesExport(
-                realTimerHelpers,
-                resolveImportedExpressionForEnforcement(context, node.callee),
-                context.filename,
-              )
-            ) {
+            if (restoresRealTimers(timerLookup, node)) {
               realTimerCalls.push(node);
               return;
             }
@@ -1602,7 +1600,7 @@ const plugin: Plugin = definePlugin({
               }
               return;
             }
-            if (calleeName !== null && RETRYING_QUERY.test(calleeName)) {
+            if (calleeName !== null && isRetryingQuery(calleeName)) {
               waits.push(node);
             }
           },
