@@ -66,6 +66,9 @@
     "packages/oxlint-plugin": {
       "name": "@stll/oxlint-plugin",
       "version": "0.8.0",
+      "bin": {
+        "stll-lint-baseline": "./dist/baseline-cli.mjs",
+      },
       "devDependencies": {
         "@oxlint/plugins": "1.93.0",
         "@stll/typescript-config": "workspace:*",

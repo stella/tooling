@@ -12,6 +12,9 @@
     "dist"
   ],
   "type": "module",
+  "bin": {
+    "stll-lint-baseline": "./dist/baseline-cli.mjs"
+  },
   "main": "dist/index.mjs",
   "types": "dist/index.d.mts",
   "exports": {

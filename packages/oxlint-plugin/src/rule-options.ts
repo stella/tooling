@@ -170,7 +170,7 @@ export const stringListSchema: JsonSchema = {
   items: { type: "string", minLength: 1 },
 };
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
+export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 const isNonEmptyString = (value: unknown): value is string =>
