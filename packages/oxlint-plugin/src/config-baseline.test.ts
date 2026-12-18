@@ -53,11 +53,11 @@ describe("readConfiguredBaseline", () => {
       ],
       [
         'import { stll } from "./lint-settings.ts";\nexport default { settings: { ...stll } };',
-        "settings.stll may come from a spread or computed key",
+        "settings has a spread, computed key, method or accessor",
       ],
       [
         'const key = "stll";\nexport default { settings: { [key]: {} } };',
-        "settings.stll may come from a spread or computed key",
+        "settings has a spread, computed key, method or accessor",
       ],
       [
         "export default { settings: { stll: { baseline: {} } } };",
@@ -72,6 +72,90 @@ describe("readConfiguredBaseline", () => {
     expect(() =>
       readConfiguredBaseline("oxlint.config.ts", "export default { settings"),
     ).toThrow("oxlint.config.ts does not parse");
+  });
+
+  test("a spread, computed key or accessor anywhere on the path fails", () => {
+    for (const [text, detail] of [
+      [
+        'import base from "./base.ts";\nexport default { settings: {}, ...base };',
+        "the config has a spread",
+      ],
+      [
+        'import shared from "./shared.ts";\nexport default { settings: { stll: { changedLines: { rules: [] } }, ...shared } };',
+        "settings has a spread",
+      ],
+      [
+        'import shared from "./shared.ts";\nexport default { settings: { stll: { baseline: { file: "old.json" }, ...shared } } };',
+        "settings.stll has a spread",
+      ],
+      [
+        'import override from "./override.ts";\nexport default { settings: { stll: { baseline: { file: "old.json", ...override } } } };',
+        "settings.stll.baseline has a spread",
+      ],
+      [
+        'const key = "file";\nexport default { settings: { stll: { baseline: { file: "old.json", [key]: "new.json" } } } };',
+        "settings.stll.baseline has a spread, computed key",
+      ],
+      [
+        'export default { settings: { stll: { get baseline() { return { file: "b.json" }; } } } };',
+        "settings.stll has a spread, computed key, method or accessor",
+      ],
+    ] as const)
+      expect(() => readConfiguredBaseline("oxlint.config.ts", text)).toThrow(
+        detail,
+      );
+  });
+
+  test("only a one-argument defineConfig call is looked through", () => {
+    for (const text of [
+      'import base from "./base.ts";\nexport default Object.assign({}, base);',
+      'import { mergeConfig } from "./merge.ts";\nimport base from "./base.ts";\nexport default mergeConfig({ rules: {} }, base);',
+      'import { createConfig } from "./factory.ts";\nexport default createConfig({ rules: {} });',
+      'import { defineConfig } from "oxlint";\nimport base from "./base.ts";\nexport default defineConfig({ rules: {} }, base);',
+    ])
+      expect(() => readConfiguredBaseline("oxlint.config.ts", text)).toThrow(
+        "a call other than defineConfig(...) with one argument",
+      );
+    expect(
+      readConfiguredBaseline(
+        "oxlint.config.ts",
+        `import * as oxlint from "oxlint";\nexport default oxlint.defineConfig({ ${setting} });`,
+      ),
+    ).toBe("lint/baseline.json");
+  });
+
+  test("a config that extends others must set the baseline itself", () => {
+    expect(() =>
+      readConfiguredBaseline(
+        ".oxlintrc.json",
+        JSON.stringify({ extends: ["./base.json"] }),
+      ),
+    ).toThrow("Set settings.stll.baseline.file directly in .oxlintrc.json");
+    for (const text of [
+      'import base from "./base.ts";\nexport default { extends: [base] };',
+      'import { configs } from "./base.ts";\nexport default { extends: configs, settings: {} };',
+    ])
+      expect(() => readConfiguredBaseline("oxlint.config.ts", text)).toThrow(
+        "Set settings.stll.baseline.file directly in oxlint.config.ts",
+      );
+    expect(
+      readConfiguredBaseline(
+        ".oxlintrc.json",
+        JSON.stringify({
+          extends: ["./base.json"],
+          settings: { stll: { baseline: { file: "lint/baseline.json" } } },
+        }),
+      ),
+    ).toBe("lint/baseline.json");
+    expect(
+      readConfiguredBaseline(
+        "oxlint.config.ts",
+        `import base from "./base.ts";\nexport default { extends: [base], ${setting} };`,
+      ),
+    ).toBe("lint/baseline.json");
+    expect(
+      readConfiguredBaseline(".oxlintrc.json", JSON.stringify({ extends: [] })),
+    ).toBeUndefined();
   });
 
   test("the literal is validated like the runtime setting", () => {
