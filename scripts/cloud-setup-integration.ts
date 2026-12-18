@@ -19,6 +19,7 @@ import {
 import { renderCloudNetwork } from "../packages/oxlint-config/src/cloud-setup-network";
 import { cloudShellProfileSource } from "../packages/oxlint-config/src/cloud-setup-shell";
 import { parseToolchainPolicy } from "../packages/oxlint-config/src/toolchain-schema";
+import repositoryToolchain from "../stll-toolchain.json" with { type: "json" };
 
 const freshShellPath =
   "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
@@ -579,6 +580,8 @@ exit 1
         JSON.stringify({
           optOuts: [],
           cloud: {
+            runtimeArchiveSha256:
+              repositoryToolchain.cloud.runtimeArchiveSha256,
             services: [],
             install: "bun install --frozen-lockfile",
           },
@@ -813,6 +816,7 @@ if (fs.statSync(path.join(vite, "consumer-cache")).uid !== uid) process.exit(1);
       JSON.stringify({
         optOuts: [],
         cloud: {
+          runtimeArchiveSha256: repositoryToolchain.cloud.runtimeArchiveSha256,
           services: ["postgres", "valkey"],
           install: "bun install --frozen-lockfile",
           envFile: "apps/api/.env.test",
