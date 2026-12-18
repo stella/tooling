@@ -1,6 +1,6 @@
 import type { ESTree, Plugin, Scope } from "@oxlint/plugins";
-import { eslintCompatPlugin } from "@oxlint/plugins";
 
+import { definePlugin } from "./plugin.ts";
 import { filenameForContext } from "./utils";
 
 export type Node = {
@@ -177,7 +177,7 @@ export const testOnlyPlugin = (
     getScope: (node: Node) => Scope,
   ) => Record<string, (node: Node) => void>,
 ): Plugin =>
-  eslintCompatPlugin({
+  definePlugin({
     meta: { name },
     rules: {
       [name]: {

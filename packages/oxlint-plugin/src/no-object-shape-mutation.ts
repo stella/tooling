@@ -4,8 +4,9 @@
 // runtime lookups. Build new object literals, assign declared fields, or store
 // sideband tags/metadata in a WeakSet or WeakMap instead.
 
-import { eslintCompatPlugin, type Plugin } from "@oxlint/plugins";
+import { type Plugin } from "@oxlint/plugins";
 
+import { definePlugin } from "./plugin.ts";
 import {
   isAstNode,
   isIdentifier,
@@ -75,7 +76,7 @@ const isObjectStaticCall = (callee: unknown, method: string): boolean =>
   isIdentifier(callee.object, "Object") &&
   memberPropertyName(callee) === method;
 
-const plugin: Plugin = eslintCompatPlugin({
+const plugin: Plugin = definePlugin({
   meta: { name: RULE_NAME },
   rules: {
     [RULE_NAME]: {

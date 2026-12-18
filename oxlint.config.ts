@@ -41,7 +41,25 @@ export default library({
         ...unsafeAnyOff,
         "typescript/strict-boolean-expressions": "off",
         "typescript/no-unnecessary-condition": "off",
+        // definePlugin applies the changed-lines scope to every rule; a plugin
+        // built directly would ignore settings.stll.changedLines.
+        "no-restricted-imports": [
+          "error",
+          {
+            paths: [
+              {
+                name: "@oxlint/plugins",
+                importNames: ["eslintCompatPlugin"],
+                message: "Define plugins with definePlugin from ./plugin.ts.",
+              },
+            ],
+          },
+        ],
       },
+    },
+    {
+      files: ["packages/oxlint-plugin/src/plugin.ts"],
+      rules: { "no-restricted-imports": "off" },
     },
     {
       files: ["packages/oxlint-plugin/fixtures/**/*.{ts,tsx}"],

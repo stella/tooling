@@ -40,8 +40,9 @@
 //            `@stll/test-kit`) for a rejection. Another
 //            framework's `expect` (Playwright) is not considered.
 
-import { eslintCompatPlugin, type Plugin } from "@oxlint/plugins";
+import { type Plugin } from "@oxlint/plugins";
 
+import { definePlugin } from "./plugin.ts";
 import {
   isAstNode,
   isStringLiteral,
@@ -447,7 +448,7 @@ const enclosingBlock = (node: AstNode): EnclosingBlock => {
 const mentionsBunTest = (text: string): boolean =>
   text.includes(BUN_TEST_MODULE);
 
-const plugin: Plugin = eslintCompatPlugin({
+const plugin: Plugin = definePlugin({
   meta: { name: "bun-test-hygiene" },
   rules: {
     "no-forced-database-drop": {

@@ -1,4 +1,4 @@
-import { eslintCompatPlugin, type Plugin } from "@oxlint/plugins";
+import { type Plugin } from "@oxlint/plugins";
 // Ban `<object literal> satisfies Partial<Record<Union, T>>` (with or
 // without a leading `as const`).
 //
@@ -46,6 +46,7 @@ import { eslintCompatPlugin, type Plugin } from "@oxlint/plugins";
 // documented meaning (e.g. an unbounded key space), add an eslint-disable
 // with a comment naming what absence means.
 
+import { definePlugin } from "./plugin.ts";
 import { isIdentifier } from "./utils.ts";
 
 const unwrapReadonlyType = (typeNode) => {
@@ -90,7 +91,7 @@ const isObjectLiteralExpression = (node) => {
   return false;
 };
 
-const plugin: Plugin = eslintCompatPlugin({
+const plugin: Plugin = definePlugin({
   meta: { name: "no-partial-record-satisfies" },
   rules: {
     "no-partial-record-satisfies": {

@@ -34,13 +34,9 @@
 // function can be named `sanitizeHtml`. Add explicit provenance at the sink
 // until the codebase has a branded SafeHtml boundary.
 
-import {
-  eslintCompatPlugin,
-  type Plugin,
-  type Scope,
-  type Variable,
-} from "@oxlint/plugins";
+import { type Plugin, type Scope, type Variable } from "@oxlint/plugins";
 
+import { definePlugin } from "./plugin.ts";
 import type { AstNode, LiteralArgumentResolution } from "./utils.ts";
 import {
   getPropertyName,
@@ -362,7 +358,7 @@ const invokedArguments = (call: unknown): AppliedArguments => {
   return appliedArgumentsFor(resolved.args);
 };
 
-const plugin: Plugin = eslintCompatPlugin({
+const plugin: Plugin = definePlugin({
   meta: { name: "no-unsafe-inner-html" },
   rules: {
     "no-unsafe-inner-html": {
