@@ -1,4 +1,4 @@
-import { defineConfig, type OxlintConfig, type OxlintOverride } from "oxlint";
+import type { OxlintConfig, OxlintOverride } from "oxlint";
 
 type Rules = NonNullable<OxlintConfig["rules"]>;
 type JsPlugins = NonNullable<OxlintConfig["jsPlugins"]>;
@@ -17,6 +17,24 @@ export type LibraryOptions = {
 
 export const stellaLowercasePluginSpecifier = "@stll/oxlint-config/plugin";
 export const noRawColorsPluginSpecifier = "@stll/oxlint-config/no-raw-colors";
+
+export const bunRules = {
+  "bun/fast-check-no-unseeded-random": "error",
+  "bun/no-cast-to-brand": "error",
+  "bun/no-negative-repeat-count": "error",
+  "bun/no-unhandled-emitter-errors": "error",
+} satisfies Rules;
+
+export const bunTestRules = {
+  "bun:test/no-done-callback": "error",
+  "bun:test/no-focused-tests": "error",
+  "bun:test/no-identical-title": "error",
+  "bun:test/no-interpolation-in-snapshots": "error",
+  "bun:test/no-unneeded-async-expect-function": "error",
+  "bun:test/valid-describe-callback": "error",
+  "bun:test/valid-expect": "error",
+  "bun:test/valid-expect-in-promise": "error",
+} satisfies Rules;
 
 export const libraryIgnorePatterns = ["node_modules/", "dist/", "coverage/"];
 
@@ -325,7 +343,7 @@ export const library = (options: LibraryOptions = {}): OxlintConfig => {
           } satisfies OxlintOverride,
         ]),
   ];
-  return defineConfig({
+  return {
     options: {
       denyWarnings: true,
       reportUnusedDisableDirectives: "error",
@@ -355,7 +373,7 @@ export const library = (options: LibraryOptions = {}): OxlintConfig => {
       ),
       ...(options.overrides ?? []),
     ],
-  });
+  };
 };
 
 export default library();

@@ -1,4 +1,7 @@
 import { expect, test } from "bun:test";
+import { cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import manifest from "../package.json";
@@ -52,4 +55,48 @@ test.skipIf(process.env["CI"] !== "true")(
         expect(imports.has(dependency), dependency).toBe(false);
     }
   },
+);
+
+test.skipIf(process.env["CI"] !== "true")(
+  "Bun loads the published preset without an external linter",
+  async () => {
+    const root = await mkdtemp(join(tmpdir(), "bun-preset-"));
+    try {
+      const target = join(root, "node_modules", manifest.name);
+      await mkdir(target, { recursive: true });
+      await cp(new URL("../dist", import.meta.url), join(target, "dist"), {
+        recursive: true,
+      });
+      await writeFile(join(target, "package.json"), JSON.stringify(manifest));
+      await writeFile(
+        join(root, "bunfig.toml"),
+        '[install]\nauto = "disable"\n',
+      );
+      await writeFile(
+        join(root, "oxlint.config.ts"),
+        'import { library, bunRules, bunTestRules } from "@stll/oxlint-config";\nexport default library({rules: {...bunRules, ...bunTestRules}});',
+      );
+      await writeFile(
+        join(root, "example.test.ts"),
+        'import { test, expect } from "bun:test";\ntest.only("focused", () => { expect(1); });',
+      );
+      const result = Bun.spawnSync(
+        [
+          process.execPath,
+          "lint",
+          "--no-script",
+          "--format=json",
+          "example.test.ts",
+        ],
+        { cwd: root, timeout: 15_000 },
+      );
+      const output = result.stdout.toString();
+      expect(result.exitCode, result.stderr.toString()).toBe(1);
+      expect(output).toContain("no-focused-tests");
+      expect(output).toContain("valid-expect");
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  },
+  20_000,
 );

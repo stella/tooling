@@ -1,6 +1,6 @@
 # @stll/oxlint-config
 
-Shared oxlint presets, JavaScript plugins, and toolchain policy for Stella
+Shared Bun lint presets, JavaScript plugins, and toolchain policy for Stella
 packages. Repository-specific rules and exceptions belong in the consuming
 repository's configuration.
 
@@ -12,17 +12,22 @@ bun add -d @stll/oxlint-config
 
 Run `bun lint --no-script --type-aware .` with Bun 1.5 or later. The
 `--no-script` flag prevents recursion in a package script named `lint`.
-Install `oxlint` for the config API. Only the standalone Oxlint runner needs
-`oxlint-tsgolint`. Use the exact versions in `@stll/oxlint-config/toolchain.json`.
+The preset bundles its configuration types. Bun loads the existing
+`oxlint.config.ts` file directly and runs the type-aware rules.
 
 Use the library preset in `oxlint.config.ts`:
 
 ```ts
-import { library } from "@stll/oxlint-config";
+import { bunRules, bunTestRules, library } from "@stll/oxlint-config";
 
 export default library({
+  rules: bunRules,
   ignorePatterns: ["dist/"],
   overrides: [
+    {
+      files: ["**/*.{test,spec}.{ts,tsx,js,jsx,mts,cts,mjs,cjs}"],
+      rules: bunTestRules,
+    },
     {
       files: ["scripts/**"],
       rules: { "no-console": "off" },

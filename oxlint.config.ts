@@ -1,4 +1,9 @@
-import { library, unsafeAnyRules } from "./packages/oxlint-config/src/index";
+import {
+  bunRules,
+  bunTestRules,
+  library,
+  unsafeAnyRules,
+} from "./packages/oxlint-config/src/index";
 import {
   bunTestHygienePluginSpecifiers,
   bunTestHygieneRules,
@@ -26,6 +31,7 @@ const unsafeAnyOff = Object.fromEntries(
 );
 
 export default library({
+  rules: bunRules,
   ignorePatterns: [
     "packages/oxlint-config/dist/",
     // Generated loader fixtures preserve upstream source as normalization data.
@@ -39,6 +45,10 @@ export default library({
     ...testTimingPluginSpecifiers,
   ],
   overrides: [
+    {
+      files: ["**/*.{test,spec}.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"],
+      rules: bunTestRules,
+    },
     {
       // Preset fixtures call undeclared framework hooks and JSX on purpose.
       files: ["packages/oxlint-config/fixtures/**/*.{ts,tsx}"],

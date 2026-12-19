@@ -4,12 +4,12 @@
 
 # stella tooling
 
-Shared TypeScript, oxlint, and Rust configuration for stella public packages.
+Shared TypeScript, Bun lint, and Rust configuration for stella public packages.
 
 This repo intentionally contains only portable tooling policy:
 
 - `@stll/typescript-config`: strict TypeScript config presets.
-- `@stll/oxlint-config`: general upstream oxlint rules, the shared
+- `@stll/oxlint-config`: shared Bun lint rules, the shared
   `stella-lowercase` and `no-raw-colors` JS plugins, the shared toolchain
   policy (`toolchain.json`) and the `stll-*` commands that enforce and
   generate it.
@@ -315,27 +315,26 @@ callers; adopt the workflow revision that delegates to this core.
 
 ## Usage
 
-Install the shared TypeScript and oxlint packages:
+Use Bun 1.5 or later for type checking, linting and formatting. Install the
+shared configurations and the JavaScript plugin API:
 
 ```bash
-bun add -d @stll/typescript-config @stll/oxlint-config @stll/oxlint-plugin @oxlint/plugins oxlint oxlint-tsgolint
+bun add -d @stll/typescript-config @stll/oxlint-config @stll/oxlint-plugin @oxlint/plugins
 ```
 
-The shared defaults require oxlint 1.87.0 or newer and oxlint-tsgolint
-7.0.2003 or newer. Pin the current versions from
-`@stll/oxlint-config/toolchain.json`; do not use the deprecated
-oxlint-tsgolint 0.x line.
+Bun reads `oxlint.config.ts` directly. The `@stll/oxlint-*` packages supply
+rules and configuration. Bun runs them without a separate linter or type
+checker. Use `--no-script` inside the lint script to prevent recursion.
 
 ### TypeScript toolchain
 
 Every repository that uses these configs follows one toolchain:
 
-- **Type checking is `bun check`**, Bun's built-in TypeScript 7 checker. Each
+- **Type checking is `bun check`**, Bun's built-in TypeScript checker. Each
   package's `typecheck` script runs
   `bun check --no-pretty --all --project=<tsconfig>`; do not call `tsc --noEmit`
   or wrap `tsc` in a custom script.
-- **No `typescript` package.** `bun check` embeds the checker, oxlint-tsgolint
-  embeds its own, and `stll-toolchain-check` resolves tsconfig projects with
+- **No `typescript` package.** `bun check` and `bun lint` share the checker, and `stll-toolchain-check` resolves tsconfig projects with
   tsrs, so no manifest installs `typescript` or `@typescript/native`. A
   package that uses a tool which imports or peers on `typescript` keeps it
   only through its repository's own `typescriptAllowlist` (below); there is no
@@ -393,7 +392,7 @@ Every repository that uses these configs follows one toolchain:
 - A peer range on `typescript` must include the TypeScript release `bun check`
   implements (`typescript` in `toolchain.json`).
 
-When the root manifest declares `oxlint-tsgolint`, the same command lists the
+When the root lint script uses `bun lint --no-script`, the same command lists the
 files each lint script covers and reads every tsconfig with tsrs; the consumer
 installs no compiler for it.
 
@@ -426,7 +425,7 @@ an `extends` array. This additive profile changes only the checker count:
 ```
 
 `checkers: 1` also applies to native checker consumers that read tsconfig, such
-as oxlint-tsgolint. This profile requires the native compiler; TypeScript 6 does
+as type-aware lint rules. This profile requires the native compiler; TypeScript 6 does
 not recognize `checkers`. A repository-recorded application measurement compared
 one checker at 82 seconds / 3.0 GB / 12.0 million instantiations with four at
 87 seconds / 5.3 GB / 31.3 million instantiations. These results are specific to
@@ -471,7 +470,7 @@ configuration files in their declared project as well. No additional preset,
 compiler overrides, or config import side effects are needed.
 
 `stll-toolchain-check` enforces this ownership with `type-aware-projects` when the
-root manifest declares `oxlint-tsgolint`. It compares the files selected by the
+root lint script uses `bun lint --no-script`. It compares the files selected by the
 root lint command with configured root files. The search starts at the nearest
 discoverable `tsconfig.json` and its tracked reference graph, then searches ancestor
 configs and their references for unmatched files. An unreferenced sibling cannot
@@ -482,7 +481,7 @@ checks root membership. Oxlint's
 `--tsconfig` flag changes import resolution; it does not select a type-aware
 ownership project. Only tracked JavaScript and TypeScript files selected by lint
 are checked; lint exclusions stay excluded. An unrelated, unreferenced config
-does not establish ownership. Oxlint supplies its file inventory and tsrs
+does not establish ownership. Bun supplies its file inventory with `--list-files` and tsrs
 expands inherited config, JSONC, includes and excludes; this
 check does not run lint rules or type checking. Unsupported lint launchers or
 unreadable project configurations produce diagnostics rather than bypassing the
@@ -504,14 +503,19 @@ Filtered Bun build preparation requires one exact workspace package name and no
 prebuild/postbuild hooks; unsupported hook scopes must be made explicit instead
 of being omitted from inventory.
 
-Use the oxlint preset with local exceptions:
+Use the Bun lint preset with local exceptions:
 
 ```ts
-import { library } from "@stll/oxlint-config";
+import { bunRules, bunTestRules, library } from "@stll/oxlint-config";
 
 export default library({
+  rules: bunRules,
   ignorePatterns: ["dist/", "npm/", "*.node"],
   overrides: [
+    {
+      files: ["**/*.{test,spec}.{ts,tsx,js,jsx,mts,cts,mjs,cjs}"],
+      rules: bunTestRules,
+    },
     {
       files: ["scripts/**"],
       rules: {
@@ -522,17 +526,16 @@ export default library({
 });
 ```
 
-Add the portable safety rules to an existing Oxlint config:
+Add the portable safety rules to an existing preset:
 
 ```ts
-import { defineConfig } from "oxlint";
-
+import { library } from "@stll/oxlint-config";
 import {
   portableSafetyPluginSpecifiers,
   portableSafetyRules,
 } from "@stll/oxlint-plugin";
 
-export default defineConfig({
+export default library({
   jsPlugins: [...portableSafetyPluginSpecifiers],
   rules: { ...portableSafetyRules },
 });
@@ -542,14 +545,13 @@ For TanStack Router + React Query applications, add the route-query guards to
 prevent cache misses and render-fetch waterfalls during navigation:
 
 ```ts
-import { defineConfig } from "oxlint";
-
+import { library } from "@stll/oxlint-config";
 import {
   routeQueryPluginSpecifiers,
   routeQueryRules,
 } from "@stll/oxlint-plugin";
 
-export default defineConfig({
+export default library({
   jsPlugins: routeQueryPluginSpecifiers,
   rules: routeQueryRules,
 });
@@ -570,7 +572,7 @@ polling loops, unreasoned raised timeouts or literal wait timeouts), with
 `testTimingPluginSpecifiers`, check every file they are enabled for, so scope
 them to test files and test helpers in an `overrides` entry. Their options
 name a project's own sleep helpers, timeout helpers and Playwright modules,
-each by package name or by a path relative to the directory oxlint runs in;
+each by package name or by a path relative to the directory Bun runs in;
 a path matches every import that resolves to the same file.
 `@stll/test-kit` provides the replacements those rules point to.
 
@@ -589,7 +591,7 @@ internals rather than source defects. Consumers can suppress one precise
 category without hiding unrelated compiler diagnostics. A repo adopting these
 rules against an existing findings backlog should carve out temporary
 `overrides` entries per React-owned legacy path and fix forward. Each consumer
-React override must include the React plugin: oxlint resolves its rules against
+React override must include the React plugin. Bun resolves its rules against
 its own plugin list or the framework-neutral base list, not an earlier override.
 
 ```ts
@@ -613,20 +615,6 @@ Use the helper directly as the root config when possible. That keeps root-level
 options, shared JS plugins, shared ignores, and local exceptions in one merged
 object.
 
-If a repo needs the `extends` style used by other oxlint config packages, keep
-repo-specific ignores in the root config:
-
-```ts
-import { defineConfig } from "oxlint";
-
-import stella from "@stll/oxlint-config";
-
-export default defineConfig({
-  extends: [stella],
-  ignorePatterns: ["dist/", "npm/", "*.node"],
-});
-```
-
 CommonJS repos can use `require` in `oxlint.config.ts`:
 
 ```ts
@@ -641,8 +629,8 @@ Recommended scripts:
 {
   "scripts": {
     "typecheck": "bun check --no-pretty --all --project=tsconfig.json",
-    "lint": "bun --bun oxlint -c oxlint.config.ts --report-unused-disable-directives-severity=error --deny-warnings --type-aware .",
-    "lint:fix": "bun --bun oxlint -c oxlint.config.ts --type-aware --fix ."
+    "lint": "bun lint --no-script -c oxlint.config.ts --report-unused-disable-directives-severity=error --deny-warnings --type-aware .",
+    "lint:fix": "bun lint --no-script -c oxlint.config.ts --type-aware --fix ."
   }
 }
 ```

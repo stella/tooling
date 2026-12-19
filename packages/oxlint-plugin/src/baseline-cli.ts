@@ -17,7 +17,6 @@
 
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import path from "node:path";
 
 import {
@@ -31,7 +30,7 @@ import { isRecord } from "./rule-options.ts";
 
 const USAGE =
   "usage: stll-lint-baseline check --base <ref> [--config <path>] [--allow-increase]";
-const OXLINT_TIMEOUT_MS = 600_000;
+const LINT_TIMEOUT_MS = 600_000;
 
 type CheckArguments = {
   base: string;
@@ -72,48 +71,26 @@ const parseArguments = (argv: readonly string[]): ParsedArguments => {
   return { type: "check", base, config, allowIncrease };
 };
 
-type Oxlint = (args: readonly string[], env?: Record<string, string>) => string;
-
-// The repository's own oxlint, run by this runtime so a TypeScript config
-// loads as it does in the repository's lint script.
-const repositoryOxlint = (
-  root: string,
-  config: ConfigFile | undefined,
-): Oxlint => {
-  const require = createRequire(path.join(root, "package.json"));
-  let manifestPath: string;
-  try {
-    manifestPath = require.resolve("oxlint/package.json");
-  } catch (error) {
-    throw new Error(`oxlint is not installed in ${root}: add it first`, {
-      cause: error,
-    });
-  }
-  const manifest: unknown = JSON.parse(readFileSync(manifestPath, "utf8"));
-  const bin = isRecord(manifest) ? manifest.bin : undefined;
-  const relative = isRecord(bin) ? bin.oxlint : bin;
-  if (typeof relative !== "string")
-    throw new Error(`${manifestPath} names no oxlint bin`);
-  const entry = path.join(path.dirname(manifestPath), relative);
+const repositoryLint = (root: string, config: ConfigFile | undefined) => {
   const configArgs = config === undefined ? [] : ["-c", config.absolute];
-  return (args, env = {}) => {
+  return (args: readonly string[], env: Record<string, string>) => {
     const result = spawnSync(
-      process.execPath,
-      [entry, ...configArgs, ...args],
+      "bun",
+      ["lint", "--no-script", ...configArgs, ...args],
       {
         cwd: root,
         encoding: "utf8",
         env: { ...process.env, ...env },
         maxBuffer: 2 ** 30,
-        timeout: OXLINT_TIMEOUT_MS,
+        timeout: LINT_TIMEOUT_MS,
       },
     );
     if (result.error !== undefined)
-      throw new Error(`oxlint ${args.join(" ")}: ${result.error.message}`);
+      throw new Error(`bun lint ${args.join(" ")}: ${result.error.message}`);
     // Diagnostics exit 1; anything else is a configuration or runtime error.
     if (result.status !== 0 && result.status !== 1)
       throw new Error(
-        `oxlint ${args.join(" ")} exited ${String(result.status)}: ${result.stderr.trim()}`,
+        `bun lint ${args.join(" ")} exited ${String(result.status)}: ${result.stderr.trim()}`,
       );
     return result.stdout;
   };
@@ -194,9 +171,6 @@ const baseRows = ({ root, base, config }: BaseRowsOptions): BaseRows => {
   );
 };
 
-// `plugin(rule)` in oxlint's JSON output.
-const PLUGIN_RULE_CODE = /^([^()]+)\(([^()]+)\)$/u;
-
 // The config files oxlint finds on its own, in the repository root.
 const CONFIG_NAMES = [
   ".oxlintrc.json",
@@ -247,12 +221,18 @@ const configuredBaseline = (
   return source;
 };
 
+// `plugin(rule)` in Bun's Oxlint-format JSON output.
+const PLUGIN_RULE_CODE = /^([^()]+)\(([^()]+)\)$/u;
+
 type Probe = { rule: string; file: string; baseline: string };
 
-const probe = (oxlint: Oxlint, files: readonly string[]): Probe[] => {
+const probe = (
+  lint: ReturnType<typeof repositoryLint>,
+  files: readonly string[],
+): Probe[] => {
   const report = parseJson(
-    "oxlint --format json",
-    oxlint(["--format", "json", "--", ...files], {
+    "bun lint --format json",
+    lint(["--format", "json", "--", ...files], {
       [BASELINE_PROBE_ENV]: "1",
     }),
   );
@@ -261,7 +241,7 @@ const probe = (oxlint: Oxlint, files: readonly string[]): Probe[] => {
       ? report.diagnostics
       : null;
   if (diagnostics === null)
-    throw new Error("oxlint --format json printed no diagnostics list");
+    throw new Error("bun lint --format json printed no diagnostics list");
   const probes: Probe[] = [];
   const prefix = `${BASELINE_PROBE_MESSAGE} `;
   for (const diagnostic of diagnostics) {
@@ -292,7 +272,7 @@ const check = ({
   const config =
     configArgument === undefined ? undefined : configFile(root, configArgument);
   const source = configuredBaseline(root, config);
-  const oxlint = repositoryOxlint(root, config);
+  const lint = repositoryLint(root, config);
   const absolute = path.join(root, source);
   if (!existsSync(absolute))
     throw new Error(`Lint baseline ${source} does not exist in ${root}`);
@@ -323,7 +303,7 @@ const check = ({
       );
   }
   const files = [...new Set(rows.map(({ file }) => file))];
-  const probes = files.length === 0 ? [] : probe(oxlint, files);
+  const probes = files.length === 0 ? [] : probe(lint, files);
   for (const { rule, file, baseline } of probes)
     if (baseline !== source)
       failures.push(
