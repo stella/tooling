@@ -143,9 +143,15 @@ describe("bun.lock workspace self-version synchronization", () => {
       publishWorkflow.indexOf("  release:"),
     );
 
-    expect(packJob).toContain(
-      'bun --cwd "packages/${PACKAGE}" --if-present build',
-    );
+    expect(packJob).toMatch(/bun run build\s[\s\S]*npm pack/u);
+    const builds = packageJson.scripts.build.split(" && ");
+    for (const file of await publishablePackageFiles()) {
+      const url = new URL(`../${file}`, import.meta.url);
+      const manifest = await Bun.file(url).json();
+      if (manifest.scripts?.build) {
+        expect(builds).toContain(`bun --filter ${manifest.name} build`);
+      }
+    }
     expect(packJob).not.toContain('if [[ "$PACKAGE" ==');
   });
 

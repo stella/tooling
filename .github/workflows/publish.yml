@@ -106,7 +106,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          bun --cwd "packages/${PACKAGE}" --if-present build
+          bun run build
           mkdir -p release-artifacts
           (
             cd "packages/${PACKAGE}"
