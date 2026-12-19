@@ -30,7 +30,7 @@ const main = async () => {
   }
   // Direct Node invocations of the published ESM and CommonJS bins must
   // produce exactly the same bytes as the Bun shebang, including in --check.
-  if (process.versions["bun"] === undefined) {
+  if (!Object.hasOwn(process.versions, "bun")) {
     const child = spawnSync("bun", process.argv.slice(1), {
       stdio: "inherit",
       timeout: 60_000,
