@@ -7,7 +7,7 @@
   },
   "target": {
     "type": "javascript",
-    "targets": ["node20.19.0"]
+    "targets": ["esnext"]
   },
   "entryPoints": {
     "type": "module",

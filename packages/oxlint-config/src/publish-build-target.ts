@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { resolveNuxtPublishTarget } from "./publish-build-target-nuxt";
 import { resolveVitePublishTarget } from "./publish-build-target-vite";
@@ -244,6 +244,17 @@ export const resolvePublishBuildTarget = async (
     throw new Error(
       "A JavaScript package needs an explicitly supported build command",
     );
+  // Only this checkout owns the dual-format builder. A consumer's identically
+  // named script is arbitrary code and cannot establish a publish target.
+  if (
+    manifest["scripts"]["build"] === "bun ../../scripts/build-library.ts" &&
+    ["time", "oxlint-config", "oxlint-plugin"].some(
+      (library) =>
+        path.resolve(directory) ===
+        fileURLToPath(new URL(`../../${library}`, import.meta.url)),
+    )
+  )
+    return { type: "javascript", targets: ["esnext"] };
   const compiler = supportedPublishBuildCommand(manifest["scripts"]["build"]);
   switch (compiler) {
     case "bun":
