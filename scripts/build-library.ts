@@ -19,7 +19,7 @@ const addEntries = (value: unknown) => {
     entries.add(
       value.replace(/^\.\/dist\//u, "src/").replace(/\.mjs$/u, ".ts"),
     );
-  } else if (value && typeof value === "object") {
+  } else if (value !== null && typeof value === "object") {
     for (const item of Object.values(value)) addEntries(item);
   }
 };
