@@ -47,6 +47,11 @@ dependencies, including inherited and target-specific dependencies. Root
 packages inherit the workspace policy too. Discovery stays inside the repository;
 symlinked members and escaping member patterns fail before writes.
 
+Workspace release builds use panic unwinding so native bindings can catch
+panics. Cargo runs the tests by default. Projects using nextest can select
+`"testRunner": "nextest"` and run both `cargo ci-test` and `cargo ci-test-doc`
+to include doctests under the CI profile.
+
 Run from the repository root:
 
 ```bash

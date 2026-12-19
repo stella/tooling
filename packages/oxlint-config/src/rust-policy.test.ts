@@ -180,6 +180,7 @@ test("workspace roots and members receive valid inheritance, with reasoned excep
       lints: { workspace: true },
     });
     expect(await read(root, "Cargo.toml")).toMatchObject({
+      profile: { release: { panic: "unwind" } },
       workspace: {
         members: ["crate"],
         resolver: "3",
@@ -192,10 +193,35 @@ test("workspace roots and members receive valid inheritance, with reasoned excep
   });
 });
 
+test("nextest keeps doctests and switching back restores Cargo discovery", async () => {
+  await fixture(async (root) => {
+    const input = { ...single, testRunner: "nextest" };
+    await generateRustPolicy({ root, input, mode: "write" });
+    expect(await read(root, ".cargo/config.toml")).toMatchObject({
+      alias: {
+        "ci-test":
+          "nextest run --workspace --all-features --locked --cargo-profile ci",
+        "ci-test-doc":
+          "test --workspace --all-features --locked --doc --profile ci",
+      },
+    });
+    expect(await generateRustPolicy({ root, input, mode: "check" })).toEqual(
+      [],
+    );
+    await generateRustPolicy({ root, input: single, mode: "write" });
+    const config = await read(root, ".cargo/config.toml");
+    expect(config).not.toHaveProperty("alias.ci-test-doc");
+    expect(config).toMatchObject({
+      alias: { "ci-test": "test --workspace --all-features --locked" },
+    });
+  });
+});
+
 test("invalid policies and exceptions fail before outputs change", async () => {
   for (const input of [
     {},
     { kind: "other" },
+    { ...single, testRunner: "other" },
     { ...single, extra: true },
     { ...single, members: ["crate/Cargo.toml"] },
     { kind: "workspace", members: ["../Cargo.toml"] },
