@@ -339,21 +339,25 @@ Every repository that uses these configs follows one toolchain:
   package that uses a tool which imports or peers on `typescript` keeps it
   only through its repository's own `typescriptAllowlist` (below); there is no
   shared list of such tools.
-- **Declarations** built with tsdown use `dts: { generator: "oxc" }`, which
-  needs explicit types on exported declarations. A package that cannot provide
-  them points tsdown at tsrs instead:
-  `dts: { generator: "tsgo", tsgo: { path: <tsrs bin> } }`.
-- **Compiler-API code does not import `typescript`.** Programs, the type
-  checker and tsconfig resolution use `tsrs` `0.21.0-ts7.1.0-beta`
-  through its async API only (`import { API } from "tsrs/async"`; close
-  the API with `await api.close()` on every path). The `tsrs` CLI accepts
-  `--noEmit`, `--pretty false`, `-p`, `--build --force`, `--listFilesOnly`,
-  `--extendedDiagnostics` and `--declaration --emitDeclarationOnly --outDir`;
-  it rejects `--showConfig`, so read configs with `api.parseConfigFile`.
-  Syntax-only reads (walking an AST, matching node kinds) use `oxc-parser`
-  `0.155.0` (`parseSync`). Plain import scans that may ignore type-only imports
-  use `new Bun.Transpiler({ loader: "tsx" }).scanImports(text)`; otherwise read
-  oxc-parser's `module` record. Pin both packages exactly.
+- **Build declarations with Bun.** For a bundled ESM package, run
+  `bun build src/index.ts --outdir dist --packages=external --dts`.
+  Check the packed exports and their types from a consumer. Bun emits
+  declarations for files reachable from the entry points. Use
+  `bun build --library` when Bun should also generate the publish manifest.
+  Keep a separate declaration build for contracts that need distinct
+  `.d.mts` and `.d.cts` trees or unbundled output.
+- **Ahead-of-time compilation is experimental.** Use `bun compile` on
+  the target platform. Services sharing a pinned Bun runtime can add
+  `--no-compile-runtime` and start with `bun --aot-program-file <output>`.
+  Exercise the artifact on the deployment architecture, including native
+  modules and workers. See [Bun 1.5](https://bun.com/blog/bun-v1.5).
+- **Check projects with `bun check`.** Tools that need programmatic
+  compiler access, including tsconfig resolution, use `tsrs/async`
+  (`api.parseConfigFile`, then `await api.close()` on every path).
+  For syntax trees use `oxc-parser` (`parseSync`). Pin both dependencies
+  exactly. For import scans that can ignore type-only imports use
+  `new Bun.Transpiler({ loader: "tsx" }).scanImports(text)`. Otherwise
+  read the parser's `module` record.
 
 `stll-toolchain-check` enforces this with the `typescript-layout` rule:
 
