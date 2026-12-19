@@ -5,7 +5,7 @@ import { pathToFileURL } from "node:url";
 
 import type { PublishTarget } from "./publish-contract";
 
-export const supportedViteVersions = ["8.3.5", "8.3.7", "8.4.1"];
+export const supportedViteVersions = ["8.3.5", "8.3.7", "8.4.1", "8.4.2", "8.4.3"];
 const record = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 // `Array.isArray` narrows to `any[]` and `typeof === "function"` to

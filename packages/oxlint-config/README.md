@@ -845,7 +845,7 @@ including `engines`, are rejected. Real npm and pnpm pack tests compare the
 modeled contract with each tarball manifest.
 
 Build adapters use the installed configuration loaders and bind their behavior to
-tsdown 0.23.5, 0.23.7 or 0.23.8, Vite 8.3.5, 8.3.7 or 8.4.1, or
+tsdown 0.23.5, 0.23.7, 0.23.8 or 0.23.10, Vite 8.3.5, 8.3.7, 8.4.1, 8.4.2 or 8.4.3, or
 @nuxt/module-builder 1.0.3 (unbuild 3.6.1 and
 mkdist 2.4.1). They record final transform targets, including separate Nuxt module
 and runtime entries. No syntax lowering records `esnext`.
