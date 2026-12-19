@@ -1,12 +1,5 @@
 import { expect, test } from "bun:test";
-import {
-  mkdirSync,
-  mkdtempSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from "node:fs";
-import { createRequire } from "node:module";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -38,28 +31,17 @@ test("source kind lookup follows the canonical extension map", () => {
 
 // Both subprocesses only enumerate files/configuration, never lint or typecheck.
 test("real lint inventory reports an unowned source of every canonical extension", () => {
-  const require = createRequire(import.meta.url);
   const root = mkdtempSync(path.join(tmpdir(), "stll-script-extensions-"));
   const manifest = {
-    scripts: { lint: "oxlint --config .oxlintrc.json --type-aware scripts" },
-    devDependencies: {
-      oxlint: "1.87.0",
-      "oxlint-tsgolint": "7.0.2003",
+    scripts: {
+      lint: "bun lint --no-script --config .oxlintrc.json --type-aware scripts",
     },
   };
   const orphanFiles = Object.keys(sourceFixtures).map(
     (extension) => `scripts/orphan${extension}`,
   );
   try {
-    mkdirSync(path.join(root, "node_modules"));
     mkdirSync(path.join(root, "scripts"));
-    for (const dependency of Object.keys(manifest.devDependencies)) {
-      symlinkSync(
-        path.dirname(require.resolve(`${dependency}/package.json`)),
-        path.join(root, "node_modules", dependency),
-        "dir",
-      );
-    }
     writeFileSync(path.join(root, "package.json"), JSON.stringify(manifest));
     writeFileSync(path.join(root, ".oxlintrc.json"), "{}");
     writeFileSync(
