@@ -7,7 +7,7 @@ import {
   ownershipHeader,
   previousMemberPaths,
   removePreviousMemberPolicy,
-  removePreviousPolicy,
+  resetPolicy,
 } from "./rust-policy-ownership";
 import { parseRustToml } from "./rust-toml";
 import { rustWorkspaceMembers } from "./rust-workspace-members";
@@ -29,7 +29,7 @@ export const parseRustPolicy = (input: unknown) => {
     throw new Error("exceptions must be an array");
   const parsedExceptions = exceptions.map((entry: unknown) => {
     if (!record(entry)) throw new Error("exception must be an object");
-    keys(entry, ["file", "path", "value", "reason"]);
+    keys(entry, ["file", "path", "value", "reason", "mode"]);
     if (
       typeof entry["file"] !== "string" ||
       !Array.isArray(entry["path"]) ||
@@ -44,11 +44,14 @@ export const parseRustPolicy = (input: unknown) => {
       throw new Error(
         "exceptions require file, nonempty path, value and reason",
       );
+    const mode = entry["mode"] === undefined ? "replace" : entry["mode"];
+    if (mode !== "replace" && mode !== "append")
+      throw new Error("invalid Rust policy exception mode");
     const path = entry["path"].map((part: unknown) => {
       if (typeof part !== "string") throw new Error("invalid exception path");
       return part;
     });
-    return { file: entry["file"], path, value: entry["value"] };
+    return { file: entry["file"], path, value: entry["value"], mode };
   });
   return { kind: input["kind"], exceptions: parsedExceptions };
 };
@@ -174,7 +177,13 @@ export const generateRustPolicy = async ({
       exception.value === null
     )
       throw new Error("exception must preserve the policy value type");
-    table[last] = exception.value;
+    if (exception.mode === "append") {
+      if (!Array.isArray(previous) || !Array.isArray(exception.value))
+        throw new Error("append requires a policy array");
+      table[last] = [...previous, ...exception.value];
+    } else {
+      table[last] = exception.value;
+    }
   }
   const plans = [];
   const retired = previousMembers.filter((file) => !outputs.has(file));
@@ -229,7 +238,7 @@ export const generateRustPolicy = async ({
       if (removePreviousMemberPolicy(file, current, document) === "unmanaged")
         continue;
     } else {
-      removePreviousPolicy(file, current, document);
+      resetPolicy(file, current, document, owned);
       merge(document, owned);
     }
     const indexHeader =

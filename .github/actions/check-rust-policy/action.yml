@@ -1,0 +1,12 @@
+name: Check Rust policy
+description: Verify generated Rust configuration against this tooling revision with Bun
+runs:
+  using: composite
+  steps:
+    - name: Install pinned generator dependencies
+      shell: bash
+      working-directory: ${{ github.action_path }}/../../..
+      run: bun install --frozen-lockfile --ignore-scripts
+    - name: Check generated Rust configuration
+      shell: bash
+      run: bun "$GITHUB_ACTION_PATH/../../../packages/oxlint-config/src/rust-policy-cli.ts" --check

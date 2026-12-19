@@ -68,12 +68,41 @@ test("unsafe TOML integers fail before any policy files are written", async () =
   });
 });
 
+test("local array additions preserve shared entries and converge", async () => {
+  await fixture(async (root) => {
+    const method = { path: "example::read", reason: "use explicit inputs" };
+    const input = {
+      ...single,
+      exceptions: [
+        {
+          file: "clippy.toml",
+          path: ["disallowed-methods"],
+          mode: "append",
+          value: [method],
+          reason: "keep local restrictions",
+        },
+      ],
+    };
+    await generateRustPolicy({ root, input, mode: "write" });
+    const shared = await read(
+      fileURLToPath(new URL("../../../rust", import.meta.url)),
+      "clippy.toml",
+    );
+    const methods = shared["disallowed-methods"];
+    if (!Array.isArray(methods)) throw new Error("expected shared methods");
+    expect(await read(root, "clippy.toml")).toMatchObject({
+      "disallowed-methods": [...methods, method],
+    });
+    expect(await generateRustPolicy({ root, input, mode: "check" })).toEqual([]);
+  });
+});
+
 test("templates merge without losing unrelated values, and converge in write/check modes", async () => {
   await fixture(async (root) => {
     await mkdir(join(root, ".cargo"));
     await writeFile(
       join(root, ".cargo/config.toml"),
-      '[build]\ntarget-dir = "custom"\n[alias]\nlocal = "test"\n',
+      '[build]\ntarget-dir = "custom"\n[alias]\nci-test = "test"\nlocal = "test"\n',
     );
     expect(
       await generateRustPolicy({ root, input: single, mode: "check" }),

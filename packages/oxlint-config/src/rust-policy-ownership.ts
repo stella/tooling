@@ -78,14 +78,17 @@ const validatePaths = (file: string, input: unknown) => {
   return paths;
 };
 
+const ownedPaths = (owned: Record<string, unknown>) =>
+  policyLeaves(owned).filter(
+    (path) => JSON.stringify(path) !== '["workspace","resolver"]',
+  );
+
 export const ownershipHeader = (
   file: string,
   owned: Record<string, unknown>,
 ) => {
   // Resolver is a project-owned setting, even when seeded by the template.
-  const paths = policyLeaves(owned).filter(
-    (path) => JSON.stringify(path) !== '["workspace","resolver"]',
-  );
+  const paths = ownedPaths(owned);
   validatePaths(file, paths);
   return `${marker}${JSON.stringify(paths)}\n`;
 };
@@ -132,13 +135,17 @@ const previousPolicyPaths = (file: string, current: string | undefined) => {
   return paths;
 };
 
-export const removePreviousPolicy = (
+export const resetPolicy = (
   file: string,
   current: string | undefined,
   document: Record<string, unknown>,
+  owned: Record<string, unknown>,
 ) => {
   for (const path of previousPolicyPaths(file, current) ?? [])
     removeLeaf(document, path);
+  // On first adoption, reinsert managed values in the same order as on
+  // subsequent runs, including tables interleaved with local settings.
+  for (const path of ownedPaths(owned)) removeLeaf(document, path);
 };
 
 export const removePreviousMemberPolicy = (
