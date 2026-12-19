@@ -46,7 +46,7 @@ Schema version 1 contains these fields:
 | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `schemaVersion`                                                                   | Supported policy schema version (`1`).                                                                                                                                                                                                                                                                                                                                                |
 | `bun`                                                                             | Minimum Bun; the repository pins one exact release at or above it everywhere.                                                                                                                                                                                                                                                                                                         |
-| `oxlint`, `oxlint-tsgolint`, `@oxlint/plugins`, `@stll/oxlint-plugin`, `lefthook` | Exact dependency and catalog pins. Declared local workspace packages must resolve to the same version.                                                                                                                                                                                                                                                                                |
+| `oxlint`, `oxlint-tsgolint`, `@oxlint/plugins`, `@stll/oxlint-plugin`, `lefthook` | Exact pins when declared. Bun lint needs neither standalone engine. Declared local workspace packages must resolve to the same version.                                                                                                                                                                                                                                               |
 | `typescript`                                                                      | The TypeScript release `bun check` implements; a `typescript` peer range must include it. Repositories allow their own TypeScript installs in `stll-toolchain.json` `typescriptAllowlist`.                                                                                                                                                                                            |
 | `node`, `python`, `rust`                                                          | Runtime selectors and version-manager pins. Node selects the policy major (`26.x`); static minor and patch selectors within that major are allowed. A Python minor pin preserves existing patch selectors within that release series; a patch policy requires the exact patch. Rust selects one exact stable release across toolchain files, commands, workflow selectors and images. |
 | `bunArchiveSha256`, `nodeArchiveSha256`                                           | SHA256 of the pinned Bun release and Node patch archives (amd64, arm64) that generated cloud setup verifies.                                                                                                                                                                                                                                                                          |
@@ -461,7 +461,7 @@ ownership of scripts to that project. Keep the library project unchanged. For
 scripts in `.github/tools`, add `.github/tools/tsconfig.json` with the same
 `extends` and all local `include` patterns shown above. A sibling
 `scripts/tsconfig.json` that includes `../.github/tools` does not own those files:
-Oxlint discovers the nearest `tsconfig.json`; run the ordinary type-aware lint
+The type-aware linter discovers the nearest `tsconfig.json`; run the ordinary type-aware lint
 command from the repository root. Missing Node ambient types can otherwise appear
 as `TS2591` on `node:fs` or `require`, followed by misleading `any` diagnostics on
 Node API results. Adding casts or changing conditionals does not repair resolution.
@@ -924,7 +924,7 @@ Workflows with no declared trust job retain their existing fork-CI policy.
 
 The comparison includes Bun declarations, Node selectors and support ranges,
 resolved TypeScript compiler versions (including workspace and compatibility
-aliases), oxlint, oxlint-tsgolint, and shared tooling pins. Lockfile
+aliases), any legacy oxlint and oxlint-tsgolint pins, and shared tooling pins. Lockfile
 resolutions determine installed package versions; manifest ranges alone do not.
 Resolution locations and importer bindings are retained: swapping compiler
 versions between workspaces cannot look unchanged. Compiler specifier changes

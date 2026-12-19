@@ -6,8 +6,8 @@ test("reports wall-clock bounds only in test files", () => {
   const result = Bun.spawnSync({
     cmd: [
       process.execPath,
-      "--bun",
-      path.join(root, "node_modules/.bin/oxlint"),
+      "lint",
+      "--no-script",
       "-c",
       "oxlint.config.ts",
       "--report-unused-disable-directives-severity=error",

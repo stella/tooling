@@ -887,7 +887,7 @@ test("filtered Bun build preparation cannot hide selected workspace lifecycle ho
     ).toEqual([
       [
         "package.json",
-        "root lint scripts contain no supported oxlint invocation",
+        "root lint scripts contain no supported lint invocation",
       ],
     ]);
     writeFileSync(
@@ -928,7 +928,7 @@ test("filtered Bun build preparation cannot hide selected workspace lifecycle ho
     );
     expect(
       checkNodeProjects({ root, manifest, trackedFiles }).at(0)?.message,
-    ).toContain("unsupported or dynamic oxlint launcher");
+    ).toContain("unsupported or dynamic lint launcher");
     writeFileSync(
       packageFile,
       JSON.stringify({

@@ -15,8 +15,8 @@ test("reports every test-timing fixture case and nothing else", () => {
   const result = Bun.spawnSync({
     cmd: [
       process.execPath,
-      "--bun",
-      path.join(root, "node_modules/.bin/oxlint"),
+      "lint",
+      "--no-script",
       "-c",
       "oxlint.config.ts",
       "--format",
