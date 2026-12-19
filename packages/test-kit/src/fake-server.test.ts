@@ -26,7 +26,7 @@ test("records requests and works through the network guard", async () => {
 
 test("stops the server after a thrown test body", async () => {
   let url = "";
-  expect(
+  await expect(
     withFakeServer(
       () => new Response(),
       ({ baseUrl }) => {
@@ -35,7 +35,7 @@ test("stops the server after a thrown test body", async () => {
       },
     ),
   ).rejects.toThrow("boom");
-  expect(fetch(url)).rejects.toThrow();
+  await expect(fetch(url)).rejects.toThrow();
 });
 
 test("records concurrent requests in arrival order", async () => {

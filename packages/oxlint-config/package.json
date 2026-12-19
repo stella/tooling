@@ -42,6 +42,7 @@
       "default": "./dist/index.mjs"
     },
     "./plugin": {
+      "bun": "./dist/plugin.mjs",
       "import": {
         "types": "./dist/plugin.d.mts",
         "default": "./dist/plugin.mjs"
@@ -53,6 +54,7 @@
       "default": "./dist/plugin.mjs"
     },
     "./no-raw-colors": {
+      "bun": "./dist/no-raw-colors.mjs",
       "import": {
         "types": "./dist/no-raw-colors.d.mts",
         "default": "./dist/no-raw-colors.mjs"
@@ -140,7 +142,6 @@
   },
   "peerDependencies": {
     "oxlint": ">=1.93.0 <2",
-    "oxlint-tsgolint": ">=7.0.2006 <8",
     "vite": "8.3.5 || 8.3.7 || 8.4.1"
   },
   "peerDependenciesMeta": {

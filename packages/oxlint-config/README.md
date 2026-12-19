@@ -10,9 +10,10 @@ repository's configuration.
 bun add -d @stll/oxlint-config
 ```
 
-Install `oxlint`, `oxlint-tsgolint`, and any other shared tools at the exact
-versions in the exported `@stll/oxlint-config/toolchain.json`. That file is the
-source for current pins; peer dependency ranges describe supported versions.
+Run `bun lint --no-script --type-aware .` with Bun 1.5 or later. The
+`--no-script` flag prevents recursion in a package script named `lint`.
+Install `oxlint` for the config API. Only the standalone Oxlint runner needs
+`oxlint-tsgolint`. Use the exact versions in `@stll/oxlint-config/toolchain.json`.
 
 Use the library preset in `oxlint.config.ts`:
 

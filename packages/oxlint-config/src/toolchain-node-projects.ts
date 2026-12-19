@@ -5,7 +5,10 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { discoverConsumerManifests } from "./consumer-compat-config";
-import { lintInventoryCommands } from "./toolchain-lint-command";
+import {
+  type LintInventoryCommand,
+  lintInventoryCommands,
+} from "./toolchain-lint-command";
 import { scriptSourceKind } from "./toolchain-script-extensions";
 import type {
   LifecycleFile,
@@ -56,20 +59,31 @@ const stringList = (value: unknown): value is string[] =>
 
 type ReadCommandOptions = {
   root: string;
-  executable: string;
   args: string[];
-  runtime: "node" | "bun";
+  runtime: LintInventoryCommand["runtime"];
 };
 
-const readCommand = ({
-  root,
-  executable,
-  args,
-  runtime,
-}: ReadCommandOptions) => {
+const readCommand = ({ root, args, runtime }: ReadCommandOptions) => {
+  const native = runtime === "bun-lint";
+  const command = native
+    ? ["lint", "--no-script", ...args, "--list-files"]
+    : [
+        ...(runtime === "bun" ? ["--bun"] : []),
+        path.join(
+          path.dirname(
+            createRequire(path.join(root, "package.json")).resolve(
+              "oxlint/package.json",
+            ),
+          ),
+          "bin/oxlint",
+        ),
+        ...args,
+        "--debug",
+        "files",
+      ];
   const result = spawnSync(
-    runtime,
-    [...(runtime === "bun" ? ["--bun"] : []), executable, ...args],
+    native ? "bun" : runtime,
+    [...command, "--threads", "1"],
     {
       cwd: root,
       encoding: "utf8",
@@ -372,11 +386,6 @@ export const checkNodeProjects = ({
   for (const error of inventory.errors) addConfiguration("package.json", error);
   if (inventory.errors.length !== 0) return diagnostics;
   try {
-    const require = createRequire(path.join(root, "package.json"));
-    const oxlint = path.join(
-      path.dirname(require.resolve("oxlint/package.json")),
-      "bin/oxlint",
-    );
     const commands = inventory.commands.map((command) => ({
       ...command,
       cwd: path.join(root, command.directory ?? "."),
@@ -415,16 +424,21 @@ export const checkNodeProjects = ({
       throw new Error(
         "root lint scripts contain no supported oxlint invocation",
       );
+    // Bun lists canonical absolute paths, including /private/var on macOS.
+    const canonicalRoot = realpathSync(root);
     const lintedFiles = commands.flatMap(({ cwd, args, runtime }) =>
       readCommand({
         root: cwd,
-        executable: oxlint,
-        args: [...args, "--debug", "files", "--threads", "1"],
+        args,
         runtime,
       })
         .split(/\r?\n/)
         .filter((file) => file !== "")
-        .map((file) => relativePath(root, path.resolve(cwd, file))),
+        .map((file) =>
+          runtime === "bun-lint" && path.isAbsolute(file)
+            ? relativePath(canonicalRoot, file)
+            : relativePath(root, path.resolve(cwd, file)),
+        ),
     );
     const nearestProject = (start: string) => {
       let directory = start;

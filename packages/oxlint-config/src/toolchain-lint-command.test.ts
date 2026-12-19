@@ -27,6 +27,18 @@ test("consumers without the type-aware engine do not enable inventory", () => {
   ).toBe(true);
 });
 
+test("Bun lint inventories literal scopes without an external engine", () => {
+  const scripts = {
+    lint: "bun lint --no-script --type-aware --type-check src",
+  };
+  expect(lintInventoryCommands({ scripts })).toEqual({
+    enabled: true,
+    workspaceTask: false,
+    errors: [],
+    commands: [{ runtime: "bun-lint", args: ["src"] }],
+  });
+});
+
 test("native package lint scripts retain scope and diagnostic flags without requesting type analysis", () => {
   expect(
     lintInventoryCommands(
