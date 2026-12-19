@@ -208,6 +208,12 @@ export const assetOnlyTarget = (
 /** Supported build commands have no shell composition or runtime relocation. */
 export const supportedPublishBuildCommand = (build: string) => {
   const command = build.replace(/[ \t]+/g, " ").replace(/^ | $/g, "");
+  if (
+    /^bun build (?:src\/[a-z][a-z0-9-]*\.ts )+--outdir=dist --target=bun --packages=external --splitting --sourcemap=linked --entry-naming='\[name\]\.mjs' --dts$/u.test(
+      command,
+    )
+  )
+    return "bun";
   switch (command) {
     case "tsdown":
       return "tsdown";
@@ -217,7 +223,7 @@ export const supportedPublishBuildCommand = (build: string) => {
       return "nuxt-module-build";
   }
   throw new Error(
-    "Publish target resolver requires an exact single invocation: tsdown, vite build, or nuxt-module-build build; shell composition, launchers, filters and CLI overrides are unsupported",
+    "Publish target resolver requires an exact single invocation: a Bun ESM library build, tsdown, vite build, or nuxt-module-build build; shell composition, launchers, filters and CLI overrides are unsupported",
   );
 };
 
@@ -240,6 +246,9 @@ export const resolvePublishBuildTarget = async (
     );
   const compiler = supportedPublishBuildCommand(manifest["scripts"]["build"]);
   switch (compiler) {
+    case "bun":
+      // --target=bun selects the runtime without lowering the ECMAScript version.
+      return { type: "javascript", targets: ["esnext"] };
     case "vite":
       return await resolveVitePublishTarget(directory);
     case "nuxt-module-build":

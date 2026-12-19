@@ -467,8 +467,28 @@ test("the CLI loader parser transpiles TypeScript configs and their relative imp
   }
 }, 45_000);
 
+const bunLibraryBuild =
+  "bun build src/index.ts src/worker.ts --outdir=dist --target=bun --packages=external --splitting --sourcemap=linked --entry-naming='[name].mjs' --dts";
+
+test("Bun library builds reject target and entry overrides", () => {
+  for (const command of [
+    bunLibraryBuild.replace("--target=bun", "--target=node"),
+    bunLibraryBuild.replace("src/index.ts", "../other.ts"),
+    bunLibraryBuild.replace("src/index.ts", "src/../other.ts"),
+    bunLibraryBuild.replace("src/index.ts", "$(entry)"),
+    bunLibraryBuild.replace("src/index.ts", "--preload=script.ts"),
+    bunLibraryBuild.replace("src/index.ts", "src/*.ts"),
+    bunLibraryBuild + " --format=cjs",
+  ]) {
+    expect(() => supportedPublishBuildCommand(command)).toThrow(
+      "exact single invocation",
+    );
+  }
+});
+
 test("build command grammar accepts only an entire supported invocation", () => {
   for (const [command, expected] of [
+    [bunLibraryBuild, "bun"],
     ["tsdown", "tsdown"],
     ["vite build", "vite"],
     ["nuxt-module-build build", "nuxt-module-build"],
