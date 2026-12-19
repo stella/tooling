@@ -286,14 +286,14 @@ describe("readChangedLines", () => {
   });
 });
 
-describe("definePlugin under oxlint", () => {
+describe("definePlugin under Bun lint", () => {
   const repositoryRoot = path.resolve(import.meta.dir, "../../..");
   const lint = (root: string, env: Record<string, string> = {}) => {
     const result = spawnSync(
       process.execPath,
       [
-        "--bun",
-        path.join(repositoryRoot, "node_modules/.bin/oxlint"),
+        "lint",
+        "--no-script",
         "-c",
         ".oxlintrc.json",
         "--format",

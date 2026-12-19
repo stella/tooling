@@ -10,7 +10,6 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -77,10 +76,11 @@ test("duplicate lint inventories produce one stable diagnostic per orphan", () =
   );
 }, 15_000);
 
-const require = createRequire(import.meta.url);
 // The consumer installs no TypeScript: tsrs from the shared tooling resolves configs.
 const fixtureManifest = {
-  scripts: { lint: "oxlint --config .oxlintrc.json --type-aware scripts" },
+  scripts: {
+    lint: "bun lint --no-script --config .oxlintrc.json --type-aware scripts",
+  },
   devDependencies: {
     oxlint: "1.87.0",
     "oxlint-tsgolint": "7.0.2003",
@@ -94,12 +94,6 @@ const withInventoryFixture = (
   try {
     mkdirSync(path.join(root, "node_modules"));
     mkdirSync(path.join(root, "scripts"));
-    for (const dependency of ["oxlint", "oxlint-tsgolint"])
-      symlinkSync(
-        path.dirname(require.resolve(`${dependency}/package.json`)),
-        path.join(root, "node_modules", dependency),
-        "dir",
-      );
     writeFileSync(
       path.join(root, "package.json"),
       JSON.stringify(fixtureManifest),
@@ -262,7 +256,7 @@ test("workspace inventories preserve package cwd and ignore validation-only task
       "packages/a/package.json",
       JSON.stringify({
         name: "@fixture/a",
-        scripts: { lint: "oxlint -c ../../.oxlintrc.json ." },
+        scripts: { lint: "bun lint --no-script -c ../../.oxlintrc.json ." },
       }),
     );
     writeTracked("packages/a/src/owned.ts", "export const value = 1;\n");
@@ -335,7 +329,7 @@ test("import-resolution tsconfig flags cannot claim files excluded by the neares
       const manifest = {
         ...fixtureManifest,
         scripts: {
-          lint: `oxlint -c .oxlintrc.json --type-aware ${argument} .`,
+          lint: `bun lint --no-script -c .oxlintrc.json --type-aware ${argument} .`,
         },
       };
       writeFileSync(path.join(root, "package.json"), JSON.stringify(manifest));
@@ -356,7 +350,7 @@ test("import-resolution tsconfig flags cannot claim files excluded by the neares
       JSON.stringify({
         name: "@fixture/a",
         scripts: {
-          lint: "oxlint -c ../../.oxlintrc.json --type-aware --tsconfig=config/tsconfig.lint.json .",
+          lint: "bun lint --no-script -c ../../.oxlintrc.json --type-aware --tsconfig=config/tsconfig.lint.json .",
         },
       }),
     );
@@ -520,7 +514,7 @@ test("the documented Node script layout gives GitHub tools their own nearest pro
     const manifest = {
       ...fixtureManifest,
       scripts: {
-        lint: "oxlint --config .oxlintrc.json --type-aware scripts .github/tools",
+        lint: "bun lint --no-script --config .oxlintrc.json --type-aware scripts .github/tools",
       },
     };
     mkdirSync(path.join(root, ".github/tools"), { recursive: true });
@@ -592,7 +586,7 @@ test("caller thread options retain real inventory ownership at root and workspac
         );
         trackedFiles.add(source);
         trackedFiles.add(config);
-        const lint = `oxlint --config ${workspace ? "../../" : ""}.oxlintrc.json ${threads} ${workspace ? "." : "scripts"}`;
+        const lint = `bun lint --no-script --config ${workspace ? "../../" : ""}.oxlintrc.json ${threads} ${workspace ? "." : "scripts"}`;
         const manifest = workspace
           ? {
               ...fixtureManifest,
@@ -626,8 +620,10 @@ test("real inventory flags a source selected only by an npm prelint alias", () =
         packageManager: `${manager}@${version}`,
         scripts: {
           lint: `${manager} run lint:core`,
-          "prelint:core": "oxlint --config .oxlintrc.json scripts/pre-only.mjs",
-          "lint:core": "oxlint --config .oxlintrc.json scripts/owned.mjs",
+          "prelint:core":
+            "bun lint --no-script --config .oxlintrc.json scripts/pre-only.mjs",
+          "lint:core":
+            "bun lint --no-script --config .oxlintrc.json scripts/owned.mjs",
         },
       };
       for (const file of ["scripts/owned.mjs", "scripts/pre-only.mjs"]) {
@@ -674,7 +670,10 @@ test("workspace hooks use the root manager and unresolved pnpm configuration fai
     const files = {
       "packages/a/package.json": JSON.stringify({
         name: "@fixture/a",
-        scripts: { prelint: "oxlint orphan.mjs", lint: "oxlint owned.mjs" },
+        scripts: {
+          prelint: "bun lint --no-script orphan.mjs",
+          lint: "bun lint --no-script owned.mjs",
+        },
       }),
       "packages/a/owned.mjs": "export const value = 1;\n",
       "packages/a/orphan.mjs": "export const value = 1;\n",
@@ -720,7 +719,7 @@ test("workspace lint tasks read pnpm-workspace.yaml membership and exclusions", 
     const member = (name: string) => ({
       [`packages/${name}/package.json`]: JSON.stringify({
         name: `@fixture/${name}`,
-        scripts: { lint: "oxlint ." },
+        scripts: { lint: "bun lint --no-script ." },
       }),
       [`packages/${name}/owned.mjs`]: "export const value = 1;\n",
       [`packages/${name}/orphan.mjs`]: "export const value = 1;\n",
@@ -774,7 +773,7 @@ test("filtered Bun builds select package.json workspaces even under pnpm", () =>
       [`packages/${name}/package.json`]: JSON.stringify({
         name: `@fixture/${name}`,
         private: true,
-        scripts: { build: "oxlint orphan.mjs" },
+        scripts: { build: "bun lint --no-script orphan.mjs" },
       }),
       [`packages/${name}/orphan.mjs`]: "export const value = 1;\n",
       [`packages/${name}/tsconfig.json`]: JSON.stringify({
@@ -820,7 +819,7 @@ test("a nearest project that owns no roots defers to its ancestor", () => {
   withInventoryFixture((root, trackedFiles) => {
     const manifest = {
       ...fixtureManifest,
-      scripts: { lint: "oxlint scripts" },
+      scripts: { lint: "bun lint --no-script scripts" },
     };
     const files = {
       "scripts/tsconfig.json": JSON.stringify({
@@ -846,7 +845,7 @@ test("filtered Bun build preparation cannot hide selected workspace lifecycle ho
       packageManager: "bun@1.4.3",
       workspaces: ["packages/*"],
       scripts: {
-        lint: "bun --filter @fixture/a build && oxlint scripts/owned.mjs",
+        lint: "bun --filter @fixture/a build && bun lint --no-script scripts/owned.mjs",
       },
     };
     mkdirSync(path.join(root, "packages/a"), { recursive: true });
@@ -895,12 +894,15 @@ test("filtered Bun build preparation cannot hide selected workspace lifecycle ho
       "export const orphan = 1;\n",
     );
     trackedFiles.add("packages/a/orphan.mjs");
-    for (const build of ["oxlint orphan.mjs", "bun run inspect"]) {
+    for (const build of [
+      "bun lint --no-script orphan.mjs",
+      "bun run inspect",
+    ]) {
       writeFileSync(
         packageFile,
         JSON.stringify({
           ...member,
-          scripts: { build, inspect: "oxlint orphan.mjs" },
+          scripts: { build, inspect: "bun lint --no-script orphan.mjs" },
         }),
       );
       expect(
@@ -944,7 +946,10 @@ test("filtered Bun build preparation cannot hide selected workspace lifecycle ho
         packageFile,
         JSON.stringify({
           ...member,
-          scripts: { ...member.scripts, [hook]: "oxlint hidden.mjs" },
+          scripts: {
+            ...member.scripts,
+            [hook]: "bun lint --no-script hidden.mjs",
+          },
         }),
       );
       const diagnostics = checkNodeProjects({ root, manifest, trackedFiles });
@@ -958,7 +963,7 @@ test("filtered Bun build preparation cannot hide selected workspace lifecycle ho
       manifest: {
         ...manifest,
         scripts: {
-          lint: "bun --filter '@fixture/*' build && oxlint scripts/owned.mjs",
+          lint: "bun --filter '@fixture/*' build && bun lint --no-script scripts/owned.mjs",
         },
       },
       trackedFiles,
@@ -971,7 +976,7 @@ test("filtered Bun build preparation cannot hide selected workspace lifecycle ho
 test("nested workspace lifecycle settings cannot silently override root hook selection", () => {
   for (const lint of [
     "turbo run lint",
-    "bun --filter @fixture/a build && oxlint packages/a/owned.mjs",
+    "bun --filter @fixture/a build && bun lint --no-script packages/a/owned.mjs",
   ])
     withInventoryFixture((root, trackedFiles) => {
       const manifest = {
@@ -988,8 +993,8 @@ test("nested workspace lifecycle settings cannot silently override root hook sel
           name: "@fixture/a",
           scripts: {
             build: "pnpm run lint",
-            prelint: "oxlint orphan.mjs",
-            lint: "oxlint owned.mjs",
+            prelint: "bun lint --no-script orphan.mjs",
+            lint: "bun lint --no-script owned.mjs",
           },
         }),
         "packages/a/owned.mjs": "export const value = 1;\n",
@@ -1085,8 +1090,8 @@ test("declared inventory runtimes load real configs independently of the checker
       ])
         trackedFiles.add(file);
       for (const lint of [
-        "bun --bun oxlint -c oxlint.config.ts --type-aware scripts",
-        "oxlint -c .oxlintrc.json --type-aware scripts",
+        "bun lint --no-script -c oxlint.config.ts --type-aware scripts",
+        "bun lint --no-script -c .oxlintrc.json --type-aware scripts",
       ]) {
         const input = path.join(bundleRoot, "input.json");
         writeFileSync(
@@ -1152,7 +1157,7 @@ test("cross-workspace Bun scripts retain their own lint scopes and cd scopes res
         JSON.stringify({
           name: "@fixture/api",
           scripts: {
-            lint: `${preparation} && bun --bun oxlint -c .oxlintrc.json packages/api`,
+            lint: `${preparation} && bun lint --no-script -c .oxlintrc.json packages/api`,
           },
         }),
       );
@@ -1160,7 +1165,9 @@ test("cross-workspace Bun scripts retain their own lint scopes and cd scopes res
         "packages/generator/package.json",
         JSON.stringify({
           name: "@fixture/generator",
-          scripts: { generate: "oxlint -c ../../.oxlintrc.json ." },
+          scripts: {
+            generate: "bun lint --no-script -c ../../.oxlintrc.json .",
+          },
         }),
       );
       for (const directory of ["packages/api", "packages/generator"]) {
@@ -1195,7 +1202,9 @@ test("changed-directory file-shaped aliases resolve from the target manifest", (
       ...fixtureManifest,
       packageManager: "bun@1.4.4",
       workspaces: ["packages/*"],
-      scripts: { lint: "oxlint scripts && cd packages/foo && bun run lint.ts" },
+      scripts: {
+        lint: "bun lint --no-script scripts && cd packages/foo && bun run lint.ts",
+      },
     };
     const write = (file: string, contents: string) => {
       mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
@@ -1207,7 +1216,9 @@ test("changed-directory file-shaped aliases resolve from the target manifest", (
       "packages/foo/package.json",
       JSON.stringify({
         name: "@fixture/foo",
-        scripts: { "lint.ts": "oxlint -c ../../.oxlintrc.json src" },
+        scripts: {
+          "lint.ts": "bun lint --no-script -c ../../.oxlintrc.json src",
+        },
       }),
     );
     write("packages/foo/src/orphan.ts", "export const value = 1;");

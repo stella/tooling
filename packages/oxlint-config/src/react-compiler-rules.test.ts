@@ -4,7 +4,6 @@ import { describe, expect, test } from "bun:test";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 
 import {
   library,
@@ -59,14 +58,17 @@ test("React diagnostics stay inside consumer-selected files", async () => {
       delete rules["stella-lowercase/stella-lowercase"];
       delete rules["no-raw-colors/no-raw-colors"];
       config.rules = rules;
-      await writeFile(join(directory, "oxlint.json"), JSON.stringify(config));
-      const process = Bun.spawn(
+      await writeFile(
+        join(directory, ".oxlintrc.json"),
+        JSON.stringify(config),
+      );
+      const lint = Bun.spawn(
         [
-          fileURLToPath(
-            new URL("./bin/oxlint", import.meta.resolve("oxlint/package.json")),
-          ),
+          process.execPath,
+          "lint",
+          "--no-script",
           "-c",
-          "oxlint.json",
+          ".oxlintrc.json",
           "--format",
           "json",
           ".",
@@ -74,9 +76,9 @@ test("React diagnostics stay inside consumer-selected files", async () => {
         { cwd: directory, stdout: "pipe", stderr: "pipe" },
       );
       const [stdout, stderr, exitCode] = await Promise.all([
-        new Response(process.stdout).text(),
-        new Response(process.stderr).text(),
-        process.exited,
+        new Response(lint.stdout).text(),
+        new Response(lint.stderr).text(),
+        lint.exited,
       ]);
       expect(stderr).toBe("");
       const result: unknown = JSON.parse(stdout);
@@ -86,7 +88,7 @@ test("React diagnostics stay inside consumer-selected files", async () => {
         !("diagnostics" in result) ||
         !Array.isArray(result.diagnostics)
       ) {
-        throw new Error(`Unexpected oxlint output: ${stdout}`);
+        throw new Error(`Unexpected Bun lint output: ${stdout}`);
       }
       const diagnostics: unknown[] = result.diagnostics;
       expect(exitCode).toBe(diagnostics.length === 0 ? 0 : 1);

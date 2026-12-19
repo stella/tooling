@@ -27,8 +27,8 @@ const lintSource = (source: string) => {
     const result = Bun.spawnSync({
       cmd: [
         process.execPath,
-        "--bun",
-        path.join(ROOT, "node_modules/.bin/oxlint"),
+        "lint",
+        "--no-script",
         "-c",
         configPath,
         "--format",

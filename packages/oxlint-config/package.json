@@ -1,7 +1,7 @@
 {
   "name": "@stll/oxlint-config",
   "version": "5.1.0",
-  "description": "Shared general oxlint configuration for stella packages.",
+  "description": "Shared Bun lint configuration for stella packages.",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
@@ -137,7 +137,6 @@
     "@stll/typescript-config": "workspace:*",
     "@types/picomatch": "4.0.3",
     "@types/semver": "7.8.0",
-    "oxlint": "1.93.0",
     "vite": "8.4.1"
   },
   "peerDependencies": {
