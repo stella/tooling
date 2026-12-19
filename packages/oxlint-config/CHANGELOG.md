@@ -1,5 +1,11 @@
 # @stll/oxlint-config
 
+## 6.0.1
+
+### Patch Changes
+
+- [#336](https://github.com/stella/tooling/pull/336) [`cc9a299`](https://github.com/stella/tooling/commit/cc9a29935969a6bd550b820f856e57fa8d72f777) Thanks [@jan-kubica](https://github.com/jan-kubica)! - Remove the inactive severity-only branded cast setting and document how to enforce checks for specific exported types.
+
 ## 6.0.0
 
 ### Major Changes
