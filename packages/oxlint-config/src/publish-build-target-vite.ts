@@ -23,10 +23,32 @@ const callable = (
 ): value is (...parameters: readonly unknown[]) => unknown =>
   typeof value === "function";
 
-const ownEntries = (value: object): [string, unknown][] =>
+// Rolldown brands native plugin prototypes with its version. Bind it to the
+// reviewed pipeline without accepting other symbol keys or accessors.
+const builtinBrand = Symbol.for("rolldown.BuiltinPlugin");
+const builtinVersion = String(builtinBrand);
+const ownEntries = (
+  value: object,
+  pluginPrototype = false,
+): [string, unknown][] =>
   Reflect.ownKeys(value).map((key) => {
     const descriptor = Object.getOwnPropertyDescriptor(value, key);
-    if (typeof key !== "string" || !descriptor || !("value" in descriptor))
+    if (
+      pluginPrototype &&
+      key === builtinBrand &&
+      descriptor &&
+      typeof descriptor.value === "string" &&
+      !descriptor.enumerable &&
+      !descriptor.configurable &&
+      !descriptor.writable
+    )
+      return [builtinVersion, descriptor.value];
+    if (
+      typeof key !== "string" ||
+      key === builtinVersion ||
+      !descriptor ||
+      !("value" in descriptor)
+    )
       throw new Error("Unsupported Vite hook property");
     return [key, descriptor.value];
   });
@@ -89,7 +111,7 @@ const pluginEntries = (plugin: object) => {
   const entries = new Map<string, unknown>();
   let current = plugin;
   while (current !== Object.prototype) {
-    for (const [key, value] of ownEntries(current)) {
+    for (const [key, value] of ownEntries(current, current !== plugin)) {
       if (current !== plugin && key === "constructor") continue;
       if (!entries.has(key)) entries.set(key, value);
     }
@@ -199,6 +221,7 @@ export const assertReviewedVueOptions = ({
   }
 };
 const vitePluginMetadata = new Set([
+  builtinVersion,
   "enforce",
   "_options",
   "perEnvironmentStartEndDuringDev",
@@ -207,6 +230,7 @@ const vitePluginMetadata = new Set([
 const nativeCallbackFields = new Map([
   ["builtin:vite-resolve", "resolveSubpathImports"],
   ["builtin:vite-dynamic-import-vars", "resolver"],
+  ["builtin:vite-manifest", "cssEntries"],
   ["builtin:vite-reporter", "logInfo"],
 ]);
 const nativeOptionsSource = (name: string, value: unknown) => {

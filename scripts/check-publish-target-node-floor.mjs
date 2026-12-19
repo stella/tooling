@@ -32,12 +32,12 @@ try {
       type: "module",
       engines: { node: "^20.19.0 || >=22.12.0" },
       exports: "./dist/index.js",
-      scripts: { build: "tsdown" },
+      scripts: { build: "vite build" },
     }),
   );
   writeFileSync(
-    path.join(fixture, "tsdown.config.ts"),
-    'import { defineConfig } from "tsdown";\nimport { target } from "./build-target.ts";\nexport default defineConfig({ entry: ["index.ts"], target });\n',
+    path.join(fixture, "vite.config.ts"),
+    'import { defineConfig } from "vite";\nimport { target } from "./build-target.ts";\nexport default defineConfig({ build: { lib: { entry: "index.ts", formats: ["es"] }, target } });\n',
   );
   writeFileSync(
     path.join(fixture, "build-target.ts"),
@@ -47,9 +47,8 @@ try {
     path.join(fixture, "index.ts"),
     'export const value: string = "consumer";\n',
   );
-  // The fixture exercises the installed tsdown loader without another dependency install.
   symlinkSync(
-    path.join(root, "node_modules"),
+    path.join(root, "packages/oxlint-config/node_modules"),
     path.join(fixture, "node_modules"),
     "dir",
   );
@@ -64,7 +63,7 @@ try {
     [
       "add",
       "package.json",
-      "tsdown.config.ts",
+      "vite.config.ts",
       "build-target.ts",
       "index.ts",
       ".github",
