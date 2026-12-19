@@ -1,15 +1,7 @@
 import { expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import {
-  mkdir,
-  mkdtemp,
-  readFile,
-  rm,
-  symlink,
-  writeFile,
-} from "node:fs/promises";
-import { createRequire } from "node:module";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -151,14 +143,16 @@ test("CLI read and write reject unsupported published manifests without replacin
 
 test("CLI artifact mode checks real tarball import closure and the matching workspace contract", async () => {
   const root = await mkdtemp(path.join(tmpdir(), "publish-contract-artifact-"));
-  const require = createRequire(import.meta.url);
   const manifest = {
     name: "artifact-library",
     version: "1.0.0",
     type: "module",
     exports: "./dist/index.mjs",
     engines: { node: "^20.19.0 || >=22.12.0" },
-    scripts: { build: "tsdown" },
+    scripts: {
+      build:
+        "bun build src/index.ts --outdir=dist --target=bun --packages=external --splitting --sourcemap=linked --entry-naming='[name].mjs' --dts",
+    },
   };
   const archive = path.join(root, "artifact.tgz");
   const run = (...args: string[]) =>
@@ -168,24 +162,14 @@ test("CLI artifact mode checks real tarball import closure and the matching work
   const writePackedManifest = (value: unknown) =>
     writeFile(path.join(root, "package/package.json"), JSON.stringify(value));
   try {
-    await mkdir(path.join(root, "node_modules"));
-    await symlink(
-      path.dirname(require.resolve("tsdown/package.json")),
-      path.join(root, "node_modules/tsdown"),
-    );
     await writeFile(path.join(root, "package.json"), JSON.stringify(manifest));
-    await writeFile(path.join(root, "entry.js"), "export {};\n");
-    await writeFile(
-      path.join(root, "tsdown.config.mjs"),
-      "export default { entry: ['entry.js'], dts: false, target: 'node20.19.0' };\n",
-    );
+    await mkdir(path.join(root, "src"));
+    await writeFile(path.join(root, "src/index.ts"), "export {};\n");
     await writeReleaseWorkflow(root);
     execFileSync("git", ["init", "--quiet"], { cwd: root });
-    execFileSync(
-      "git",
-      ["add", "package.json", "entry.js", "tsdown.config.mjs", ".github"],
-      { cwd: root },
-    );
+    execFileSync("git", ["add", "package.json", "src/index.ts", ".github"], {
+      cwd: root,
+    });
     const written = run("--write");
     expect(written.stderr.toString()).toBe("");
     expect(written.exitCode).toBe(0);

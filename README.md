@@ -771,15 +771,16 @@ declared range must contain the consumer Node version. Both guards share this ru
 Bun runtime/compiler requirements are rejected. JSON and declaration-only packages
 record `{"type":"types-only"}` explicitly.
 
-Build adapters use the installed configuration loaders and bind their behavior to
-tsdown 0.23.5, 0.23.7, 0.23.8 or 0.23.10, Vite 8.3.5, 8.3.7, 8.4.1, 8.4.2 or 8.4.3, or
-@nuxt/module-builder 1.0.3 (unbuild 3.6.1 and
-mkdist 2.4.1). They record final transform targets, including separate Nuxt module
-and runtime entries. No syntax lowering records `esnext`.
-The resolver accepts exact single build invocations (`tsdown`, `vite build`,
-`nuxt-module-build build`, or the Bun ESM command below). Shell composition,
-environment prefixes, launchers, directory changes, workspace filters, CLI
-overrides, and pre/post build lifecycle scripts fail.
+The Vite adapter supports versions 8.3.5, 8.3.7, 8.4.1, 8.4.2 and 8.4.3.
+The Nuxt adapter supports @nuxt/module-builder 1.0.3 with unbuild 3.6.1 and
+mkdist 2.4.1. Both use the installed configuration loader to record final
+transform targets, including separate Nuxt module and runtime entries.
+Builds without syntax lowering record `esnext`.
+
+The resolver accepts only an exact `vite build`, `nuxt-module-build build`
+or the Bun ESM command below. It rejects shell composition, environment
+prefixes, launchers, directory changes, workspace filters, CLI overrides
+and pre/post build lifecycle scripts.
 
 The three dual-format libraries in the tooling checkout use the repository's
 own `scripts/build-library.ts`. Bun derives the ESM and CommonJS entry points
@@ -809,10 +810,10 @@ import { nuxtModuleTarget } from "@stll/oxlint-config/build-target";
 export default { hooks: { "build:before": nuxtModuleTarget("es2022") } };
 ```
 
-The Nuxt adapter accepts this owned hook from the same package version as the CLI;
-it captures the normalized configuration before cleanup or output writes. The built
-publish-contract CLI is also checked against a TypeScript configuration and relative
-TypeScript import on the package's minimum supported Node release.
+The Nuxt adapter accepts this hook from the same package version as the CLI.
+It captures the normalized configuration before cleanup or output writes.
+On the minimum supported Node release, CI checks that the built publish-contract
+CLI loads a Vite TypeScript configuration with a relative TypeScript import.
 
 The static guard follows the packer declared in the tracked release workflow.
 With pnpm, it models `publishConfig` overrides for `exports`, `main`, `module`,

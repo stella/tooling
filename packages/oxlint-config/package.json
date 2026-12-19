@@ -129,13 +129,13 @@
     "picomatch": "4.0.7",
     "semver": "7.8.6",
     "smol-toml": "1.9.1",
-    "tsx": "4.23.16",
     "yaml": "2.9.1"
   },
   "devDependencies": {
     "@stll/typescript-config": "workspace:*",
     "@types/picomatch": "4.0.3",
     "@types/semver": "7.8.0",
+    "tsx": "4.23.16",
     "vite": "8.4.3"
   },
   "peerDependencies": {
