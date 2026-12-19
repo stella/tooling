@@ -287,7 +287,6 @@ describe("readChangedLines", () => {
 });
 
 describe("definePlugin under Bun lint", () => {
-  const repositoryRoot = path.resolve(import.meta.dir, "../../..");
   const lint = (root: string, env: Record<string, string> = {}) => {
     const result = spawnSync(
       process.execPath,
