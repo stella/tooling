@@ -41,7 +41,6 @@ export default defineConfig({
     "src/wasi-loader-normalizer-cli.ts",
   ],
   format: ["esm", "cjs"],
-  deps: { dts: { alwaysBundle: ["oxlint"] } },
   dts: { generator: "tsrs" },
   clean: true,
   sourcemap: true,

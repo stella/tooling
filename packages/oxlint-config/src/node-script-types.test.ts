@@ -20,10 +20,6 @@ const configDirectory = path.resolve(
   import.meta.dir,
   "../../typescript-config",
 );
-const oxlintDirectory = path.dirname(require.resolve("oxlint/package.json"));
-const backendDirectory = path.dirname(
-  require.resolve("oxlint-tsgolint/package.json"),
-);
 const bunTypesDirectory = path.dirname(
   require.resolve("bun-types/package.json"),
 );
@@ -68,8 +64,8 @@ const lintFixture = (root: string, source: string) => {
   const result = spawnSync(
     process.execPath,
     [
-      "--bun",
-      path.join(oxlintDirectory, "bin/oxlint"),
+      "lint",
+      "--no-script",
       "--config",
       path.join(root, ".oxlintrc.json"),
       "--type-aware",
@@ -86,17 +82,6 @@ const prepareNodeFixture = (root: string) => {
   mkdirSync(path.join(root, "scripts"));
   mkdirSync(path.join(root, "node_modules/@types"), { recursive: true });
   mkdirSync(path.join(root, "node_modules/@stll"), { recursive: true });
-  mkdirSync(path.join(root, "node_modules/.bin"));
-  symlinkSync(
-    backendDirectory,
-    path.join(root, "node_modules/oxlint-tsgolint"),
-    "dir",
-  );
-  // Oxlint discovers the backend through the consumer's node_modules/.bin.
-  symlinkSync(
-    path.join(backendDirectory, "bin/tsgolint.js"),
-    path.join(root, "node_modules/.bin/tsgolint"),
-  );
   // Model an isolated consumer's direct dependency, not a hoisted root @types tree.
   symlinkSync(
     nodeTypesDirectory,
@@ -225,16 +210,21 @@ test("imported program files still need root membership, including combined inve
     ]);
     expect(program.status, program.output).toBe(0);
     expect(program.output).toContain(path.join(root, "scripts/helper.ts"));
-    const oxlint = path.join(oxlintDirectory, "bin/oxlint");
-    const args = ["--config", ".oxlintrc.json", "--type-aware", "--type-check"];
-    const rootOnly = invoke(oxlint, [...args, "scripts/index.ts"]);
+    const args = [
+      "--no-script",
+      "--config",
+      ".oxlintrc.json",
+      "--type-aware",
+      "--type-check",
+    ];
+    const rootOnly = invoke("lint", [...args, "scripts/index.ts"]);
     expect(rootOnly.status, rootOnly.output).toBe(0);
     for (const selection of [
       ["scripts/helper.ts"],
       ["scripts/index.ts", "scripts/helper.ts"],
       ["."],
     ]) {
-      const inferred = invoke(oxlint, [...args, ...selection]);
+      const inferred = invoke("lint", [...args, ...selection]);
       expect(inferred.status, inferred.output).not.toBe(0);
       expect(inferred.output).toContain("TS2591");
       expect(inferred.output).toContain("Unexpected any");
@@ -246,7 +236,7 @@ test("imported program files still need root membership, including combined inve
         files: ["scripts/helper.ts"],
       }),
     );
-    const ancestor = invoke(oxlint, [...args, "."]);
+    const ancestor = invoke("lint", [...args, "."]);
     expect(ancestor.status, ancestor.output).toBe(0);
   } finally {
     rmSync(root, { recursive: true, force: true });

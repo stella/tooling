@@ -74,12 +74,33 @@ test.skipIf(process.env["CI"] !== "true")(
       );
       await writeFile(
         join(root, "oxlint.config.ts"),
-        'import { library, bunRules, bunTestRules } from "@stll/oxlint-config";\nexport default library({rules: {...bunRules, ...bunTestRules}});',
+        'import { library, bunRules, bunTestRules, type LintConfig } from "@stll/oxlint-config";\nexport default library({rules: {...bunRules, ...bunTestRules}}) satisfies LintConfig;',
       );
       await writeFile(
         join(root, "example.test.ts"),
         'import { test, expect } from "bun:test";\ntest.only("focused", () => { expect(1); });',
       );
+      await writeFile(
+        join(root, "tsconfig.json"),
+        JSON.stringify({
+          compilerOptions: {
+            strict: true,
+            types: [],
+            module: "preserve",
+            target: "esnext",
+            skipLibCheck: false,
+          },
+          files: ["oxlint.config.ts"],
+        }),
+      );
+      const check = Bun.spawnSync(
+        [process.execPath, "check", "--all", "--no-pretty"],
+        { cwd: root, timeout: 15_000 },
+      );
+      expect(
+        check.exitCode,
+        check.stdout.toString() + check.stderr.toString(),
+      ).toBe(0);
       const result = Bun.spawnSync(
         [
           process.execPath,

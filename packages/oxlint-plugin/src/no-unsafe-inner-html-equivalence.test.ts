@@ -838,8 +838,8 @@ const runOxlint = async ({
     const child = Bun.spawn(
       [
         process.execPath,
-        "--bun",
-        "oxlint",
+        "lint",
+        "--no-script",
         "-c",
         configPath,
         "--format",

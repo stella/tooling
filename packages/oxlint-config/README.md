@@ -12,7 +12,7 @@ bun add -d @stll/oxlint-config
 
 Run `bun lint --no-script --type-aware .` with Bun 1.5 or later. The
 `--no-script` flag prevents recursion in a package script named `lint`.
-The preset bundles its configuration types. Bun loads the existing
+The preset exports `LintConfig` for portable declarations. Bun validates rule options at lint time. Bun loads the existing
 `oxlint.config.ts` file directly and runs the type-aware rules.
 
 Use the library preset in `oxlint.config.ts`:

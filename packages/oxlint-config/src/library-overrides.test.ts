@@ -4,7 +4,6 @@ import { expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 
 import {
   library,
@@ -13,10 +12,6 @@ import {
   unsafeAnyOverrides,
   unsafeAnyRules,
 } from "./index";
-
-const oxlintBin = fileURLToPath(
-  new URL("./bin/oxlint", import.meta.resolve("oxlint/package.json")),
-);
 
 test("test and CommonJS overrides reach nested folders and every module extension", async () => {
   const directory = await mkdtemp(join(tmpdir(), "library-overrides-"));
@@ -45,10 +40,19 @@ test("test and CommonJS overrides reach nested folders and every module extensio
     delete rules["stella-lowercase/stella-lowercase"];
     delete rules["no-raw-colors/no-raw-colors"];
     config.rules = rules;
-    await writeFile(join(directory, "oxlint.json"), JSON.stringify(config));
+    await writeFile(join(directory, ".oxlintrc.json"), JSON.stringify(config));
 
     const lint = Bun.spawn(
-      [oxlintBin, "-c", "oxlint.json", "--format", "json", "."],
+      [
+        process.execPath,
+        "lint",
+        "--no-script",
+        "-c",
+        ".oxlintrc.json",
+        "--format",
+        "json",
+        ".",
+      ],
       { cwd: directory, stdout: "pipe", stderr: "pipe" },
     );
     const [stdout, exitCode] = await Promise.all([
@@ -62,7 +66,7 @@ test("test and CommonJS overrides reach nested folders and every module extensio
       !("diagnostics" in result) ||
       !Array.isArray(result.diagnostics)
     )
-      throw new Error(`Unexpected oxlint output: ${stdout}`);
+      throw new Error(`Unexpected Bun lint output: ${stdout}`);
     const flagged: unknown[] = result.diagnostics.map((diagnostic: unknown) =>
       typeof diagnostic === "object" &&
       diagnostic !== null &&
