@@ -188,7 +188,7 @@ test("the leak message names keys, never values", () => {
     stateLeakMessage({
       file: undefined,
       envKeys: ["A", "B"],
-      fakeTimers: { type: "drained" },
+      fakeTimers: { type: "drain" },
     }),
   ).toBe(
     `${TEST_STATE_LEAK_MARKER} a test changed process.env A, B and left fake timers on; restored. Write env through createTestState and scope fake timers with useFakeTimers.`,

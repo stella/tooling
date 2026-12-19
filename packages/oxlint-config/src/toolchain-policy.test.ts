@@ -18,7 +18,7 @@ describe("shared toolchain policy", () => {
   test("keeps every Bun pin equal to the shared policy", async () => {
     const rootPackage = await readJson("package.json");
     const toolchain = await readJson("packages/oxlint-config/toolchain.json");
-    expect(toolchain).toEqual(expect.objectContaining({ bun: "1.4.4" }));
+    expect(toolchain).toEqual(expect.objectContaining({ bun: "1.5.0" }));
     expect(rootPackage).toEqual(
       expect.objectContaining({
         packageManager: `bun@${toolchainPolicy.bun}`,
@@ -74,7 +74,6 @@ describe("shared toolchain policy", () => {
       expect.objectContaining({
         peerDependencies: {
           oxlint: `>=${toolchainPolicy.oxlint} <2`,
-          "oxlint-tsgolint": `>=${toolchainPolicy["oxlint-tsgolint"]} <8`,
           vite: supportedViteVersions.join(" || "),
         },
         peerDependenciesMeta: {

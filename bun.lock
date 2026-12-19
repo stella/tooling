@@ -9,7 +9,7 @@
         "@changesets/cli": "3.1.0",
         "@stll/oxlint-config": "workspace:*",
         "@stll/oxlint-plugin": "workspace:*",
-        "bun-types": "1.4.4",
+        "bun-types": "1.5.0",
         "oxlint": "1.93.0",
         "oxlint-tsgolint": "7.0.2006",
         "pnpm": "12.18.0",
@@ -56,7 +56,6 @@
       },
       "peerDependencies": {
         "oxlint": ">=1.93.0 <2",
-        "oxlint-tsgolint": ">=7.0.2006 <8",
         "vite": "8.3.5 || 8.3.7 || 8.4.1",
       },
       "optionalPeers": [
@@ -442,7 +441,7 @@
 
     "buffer-image-size": ["buffer-image-size@0.6.4", "", { "dependencies": { "@types/node": "*" } }, "sha512-nEh+kZOPY1w+gcCMobZ6ETUp9WfibndnosbpwB1iJk/8Gt5ZF2bhS6+B6bPYz424KtwsR6Rflc3tCz1/ghX2dQ=="],
 
-    "bun-types": ["bun-types@1.4.4", "", { "dependencies": { "@types/node": "*", "undici-types": "*" } }, "sha512-yjrJh5oGX7mMPKGd19YXyIjmEuj4G4zNC30bs7PM9Az7NQ3ndF3j6hbeRdvJTRQEhJ/FYQwW0a2moweEi2hMxQ=="],
+    "bun-types": ["bun-types@1.5.0", "", { "dependencies": { "@types/node": "*", "undici-types": "*" } }, "sha512-HRxf3tNMrtEtkN0nxmBQYyMGxXufB67mFDxuDqxjvBsPsl7w1sdegPZbB7m8I57YhK+wMCNQt3yaKI4NFATr6w=="],
 
     "cac": ["cac@7.1.0", "", {}, "sha512-LMDU/U2yA4IPIY8KT0NsNPWEYZvAMkbgyspxJ6btJaYV+WMDOHAZCmB0lsTObiHaRS1V/ztKAl7+TSkTqXyeoA=="],
 

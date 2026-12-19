@@ -61,14 +61,14 @@ const restoreEnv = (before: EnvSnapshot): readonly string[] => {
  */
 type FakeTimerLeak =
   | { readonly type: "none" }
-  | { readonly type: "drained" }
+  | { readonly type: "drain" }
   | { readonly type: "discarded"; readonly pending: number };
 
 const fakeTimerLeakText = (leak: FakeTimerLeak): string | undefined => {
   switch (leak.type) {
     case "none":
       return undefined;
-    case "drained":
+    case "drain":
       return "left fake timers on";
     case "discarded":
       return leak.pending === 0
@@ -102,14 +102,13 @@ export const stateLeakMessage = ({
   return `${TEST_STATE_LEAK_MARKER} ${file ?? "a test"} ${leaks.join(" and ")}; restored. Write env through createTestState and scope fake timers with useFakeTimers.`;
 };
 
-const restoreFakeTimers = (mode: StateLeakMode): FakeTimerLeak => {
+const inspectFakeTimers = (mode: StateLeakMode): FakeTimerLeak => {
   if (!jest.isFakeTimers()) {
     return { type: "none" };
   }
   switch (mode) {
     case "enforce":
-      restoreRealTimers();
-      return { type: "drained" };
+      return { type: "drain" };
     case "report": {
       const pending = jest.getTimerCount();
       jest.clearAllTimers();
@@ -130,7 +129,7 @@ export const installStateLeakCheck = (mode: StateLeakMode): void => {
   });
   afterEach(() => {
     const envKeys = before === undefined ? [] : restoreEnv(before);
-    const fakeTimers = restoreFakeTimers(mode);
+    const fakeTimers = inspectFakeTimers(mode);
     const message = stateLeakMessage({
       file: lastTestFile(Bun.main, process.cwd()),
       envKeys,
@@ -141,6 +140,16 @@ export const installStateLeakCheck = (mode: StateLeakMode): void => {
     }
     switch (mode) {
       case "enforce":
+        if (fakeTimers.type === "drain") {
+          try {
+            restoreRealTimers();
+          } catch (error) {
+            // Bun 1.5 propagates callback errors out of runOnlyPendingTimers.
+            // Keep the leak diagnostic alongside the original exception.
+            writeSync(2, `${message}\n`);
+            throw error;
+          }
+        }
         throw new TestStateLeakError(message);
       case "report":
         // Synchronous, like the watchdog: the line must land before exit.

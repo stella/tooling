@@ -69,13 +69,17 @@ test("runs overdue timers in due order after a shared clock advances", async () 
 test("runAll limits callbacks inside one drain", async () => {
   const runAllTimers = createFakeTimers();
   scheduleBoundedLoop(runAllTimers, 10_001);
-  expect(runAllTimers.runAll()).rejects.toThrow("exceeded 10000 callbacks");
+  await expect(runAllTimers.runAll()).rejects.toThrow(
+    "exceeded 10000 callbacks",
+  );
 });
 
 test("advance limits callbacks inside one drain", async () => {
   const advanceTimers = createFakeTimers();
   scheduleBoundedLoop(advanceTimers, 10_001);
-  expect(advanceTimers.advance(1)).rejects.toThrow("exceeded 10000 callbacks");
+  await expect(advanceTimers.advance(1)).rejects.toThrow(
+    "exceeded 10000 callbacks",
+  );
 });
 
 test("ordinary callback chains run in order", async () => {
@@ -101,8 +105,7 @@ test("withFakeTimers restores globals after a thrown test body", async () => {
     expect(globalThis.setTimeout).not.toBe(real);
     throw new Error("boom");
   });
-  expect(operation).rejects.toThrow("boom");
-  await operation.catch(() => undefined);
+  await expect(operation).rejects.toThrow("boom");
   expect(globalThis.setTimeout).toBe(real);
 });
 
@@ -111,8 +114,7 @@ test("overlapping withFakeTimers scopes fail without disturbing globals", async 
   await withFakeTimers(async () => {
     const outerFake = globalThis.setTimeout;
     const overlap = withFakeTimers(() => undefined);
-    expect(overlap).rejects.toThrow("must not overlap");
-    await overlap.catch(() => undefined);
+    await expect(overlap).rejects.toThrow("must not overlap");
     expect(globalThis.setTimeout).toBe(outerFake);
   });
   expect(globalThis.setTimeout).toBe(real);

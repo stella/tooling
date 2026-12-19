@@ -152,6 +152,14 @@ test("real inventories honor inherited JSONC includes, compiler excludes and lin
       manifest: fixtureManifest,
       trackedFiles,
     });
+    const native = {
+      scripts: {
+        lint: "bun lint --no-script --config .oxlintrc.json --type-aware scripts",
+      },
+    };
+    expect(checkNodeProjects({ root, manifest: native, trackedFiles })).toEqual(
+      diagnostics,
+    );
     expect(diagnostics.map(({ path: file }) => file)).toEqual([orphan]);
     expect(
       diagnostics.every(({ message }) => message.includes("inferred project")),

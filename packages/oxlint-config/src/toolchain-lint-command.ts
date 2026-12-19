@@ -200,9 +200,9 @@ const inventoryArguments = (raw: readonly string[]) => {
   return { args };
 };
 
-type LintInventoryCommand = {
+export type LintInventoryCommand = {
   directory?: string;
-  runtime: "node" | "bun";
+  runtime: "node" | "bun" | "bun-lint";
   args: string[];
 };
 
@@ -226,7 +226,15 @@ export const lintInventoryCommands = (
       (dependencies) =>
         record(dependencies) && "oxlint-tsgolint" in dependencies,
     );
-  const enabled = forceEnabled || declaresEngine;
+  const nativeLint =
+    record(manifest) &&
+    record(manifest["scripts"]) &&
+    Object.values(manifest["scripts"]).some(
+      (script) =>
+        typeof script === "string" &&
+        /(?:^|\s)bun\s+lint\s+--no-script(?:\s|$)/u.test(script),
+    );
+  const enabled = forceEnabled || declaresEngine || nativeLint;
   if (!enabled) return { commands, errors, enabled, workspaceTask: false };
   if (!record(manifest))
     return {
@@ -434,8 +442,13 @@ export const lintInventoryCommands = (
         }
         continue;
       }
+      const native =
+        first === "bun" &&
+        words.at(1) === "lint" &&
+        words.at(2) === "--no-script";
       let offset: number | undefined;
-      if (
+      if (native) offset = 3;
+      else if (
         first === "oxlint" ||
         first === "./node_modules/.bin/oxlint" ||
         first === "node_modules/.bin/oxlint"
@@ -485,12 +498,13 @@ export const lintInventoryCommands = (
         errors.push(`${name}: oxlint launcher must be literal`);
         continue;
       }
+      const runtime = first === "bun" ? "bun" : "node";
       const inventory = inventoryArguments(raw.slice(offset));
       if (inventory.error !== undefined)
         errors.push(`${name}: ${inventory.error}`);
       else
         commands.push({
-          runtime: first === "bun" ? "bun" : "node",
+          runtime: native ? "bun-lint" : runtime,
           args: inventory.args,
           ...(directory === (context.directory ?? ".") ? {} : { directory }),
         });
