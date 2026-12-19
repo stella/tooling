@@ -32,6 +32,42 @@ const single = { kind: "single-crate" };
 const read = async (root: string, file: string) =>
   parse(await readFile(join(root, file), "utf8"));
 
+test("Bun owns the generated layout and preserves Cargo metadata", async () => {
+  await fixture(async (root) => {
+    const file = join(root, "Cargo.toml");
+    const metadata =
+      '[package.metadata]\nitems = [{ name = "one" }, { name = "two" }]\n';
+    await writeFile(file, metadata, { flag: "a" });
+    const before = await read(root, "Cargo.toml");
+    await generateRustPolicy({ root, input: single, mode: "write" });
+    const generated = await readFile(file, "utf8");
+    expect(await read(root, "Cargo.toml")).toMatchObject(before);
+    expect(
+      generated.endsWith(Bun.TOML.stringify(Bun.TOML.parse(generated))),
+    ).toBe(true);
+    expect(
+      await generateRustPolicy({ root, input: single, mode: "check" }),
+    ).toEqual([]);
+    await generateRustPolicy({ root, input: single, mode: "write" });
+    expect(await readFile(file, "utf8")).toBe(generated);
+  });
+});
+
+test("unsafe TOML integers fail before any policy files are written", async () => {
+  await fixture(async (root) => {
+    const file = join(root, "Cargo.toml");
+    await writeFile(file, "[package.metadata]\nid = 9007199254740993\n", {
+      flag: "a",
+    });
+    const before = await readFile(file, "utf8");
+    await expect(
+      generateRustPolicy({ root, input: single, mode: "write" }),
+    ).rejects.toThrow(/integer/iu);
+    expect(await readFile(file, "utf8")).toBe(before);
+    expect(await Bun.file(join(root, "rustfmt.toml")).exists()).toBe(false);
+  });
+});
+
 test("templates merge without losing unrelated values, and converge in write/check modes", async () => {
   await fixture(async (root) => {
     await mkdir(join(root, ".cargo"));

@@ -1308,6 +1308,11 @@ output.
 
 ## Rust policy generation
 
+Rust policy generation and `--check` use Bun 1.5's TOML format. Install Bun 1.5
+on PATH even when invoking the CLI through Node. Regenerate once and review
+the formatting diff before enabling drift checks. Comments are discarded,
+whole-valued floats become integers, and unsafe integers fail before writes.
+
 Run `bunx --no-install stll-rust-policy` at the repository root with
 `stll-rust-policy.json` containing `{ "kind": "single-crate" }`. Use
 `--check` in CI to report drift without writes and `--config <path>` to select
