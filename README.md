@@ -440,6 +440,13 @@ Import-extension rewriting, symlink preservation, incremental compilation, and
 emit requirements, module identity, and cache ownership. The shared base sets
 none of them.
 
+For repeated project checks, use `bun check -i` and ignore
+`*.bun-check.tsbuildinfo`. Projects that set `incremental: true` already
+use this cache. Give each project a distinct path if setting `tsBuildInfoFile`.
+Use `bun lint --no-script --type-aware --type-check` for one pass over linted
+files. Keep project checks for files and project references outside that scope.
+Audit native rules and loaded plugins with `bun lint --no-script --doctor`.
+
 Node scripts need an explicit TypeScript project when the library project's
 `include` does not cover them. Install `@types/node` as a direct development
 dependency of the consumer, then add `scripts/tsconfig.json`:
@@ -633,7 +640,7 @@ Recommended scripts:
 {
   "scripts": {
     "typecheck": "bun check --no-pretty --all --project=tsconfig.json",
-    "lint": "bun lint --no-script -c oxlint.config.ts --report-unused-disable-directives-severity=error --deny-warnings --type-aware .",
+    "lint": "bun lint --no-script -c oxlint.config.ts --report-unused-disable-directives-severity=error --deny-warnings --type-aware --type-check .",
     "lint:fix": "bun lint --no-script -c oxlint.config.ts --type-aware --fix ."
   }
 }

@@ -8,7 +8,9 @@ rm -rf packages/oxlint-config/dist packages/oxlint-plugin/dist packages/time/dis
 bun run build
 bun run check:lockfile-versions
 bun run check:registry-versions
-bun run typecheck
-bun run test
+# Lint fixtures deliberately contain type errors. The lint script runs
+# these separately, retaining type-aware rules across both passes.
+bun lint --no-script --doctor -c oxlint.config.ts
 bun run lint
+bun run test
 bun run publint

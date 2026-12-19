@@ -59,7 +59,7 @@ test("base owns universal diagnostics while consumers own emit, identity and cac
 
 // Compiler processes run in CI; local targeted tests verify the package contract.
 for (const specifier of Object.keys(manifest.exports)) {
-  test.skipIf(process.env.CI !== "true")(
+  test.skipIf(process.env["CI"] !== "true")(
     `${specifier} resolves as a consumer export and compiles a fixture`,
     async () => {
       const directory = await mkdtemp(join(tmpdir(), "stll-ts-profile-"));
