@@ -21,7 +21,7 @@ test("Publish and PR CI verify through the same sequence before any build", asyn
   for (const [filename, job] of [
     ["publish.yml", "verify"],
     ["ci.yml", "build-checks"],
-  ]) {
+  ] as const) {
     const workflow: unknown = Bun.YAML.parse(
       await readFile(
         new URL(`../.github/workflows/${filename}`, import.meta.url),
