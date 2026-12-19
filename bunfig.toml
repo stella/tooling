@@ -3,6 +3,7 @@
 minimumReleaseAge = 432000
 # stll-quarantine --sync maintains exact permanent first-party exemptions.
 minimumReleaseAgeExcludes = [
+  "bun-types", # quarantine-expires: 2026-12-23T22:11:06.000Z
   "@stll/time", # quarantine-excluded-since: 2026-10-17T13:44:24.000Z
 ]
 
