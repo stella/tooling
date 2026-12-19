@@ -35,14 +35,19 @@ const read = async (root: string, file: string) =>
 test("Bun owns the generated layout and preserves Cargo metadata", async () => {
   await fixture(async (root) => {
     const file = join(root, "Cargo.toml");
-    const metadata = '[package.metadata]\nitems = [{ name = "one" }, { name = "two" }]\n';
+    const metadata =
+      '[package.metadata]\nitems = [{ name = "one" }, { name = "two" }]\n';
     await writeFile(file, metadata, { flag: "a" });
     const before = await read(root, "Cargo.toml");
     await generateRustPolicy({ root, input: single, mode: "write" });
     const generated = await readFile(file, "utf8");
     expect(await read(root, "Cargo.toml")).toMatchObject(before);
-    expect(generated.endsWith(Bun.TOML.stringify(Bun.TOML.parse(generated)))).toBe(true);
-    expect(await generateRustPolicy({ root, input: single, mode: "check" })).toEqual([]);
+    expect(
+      generated.endsWith(Bun.TOML.stringify(Bun.TOML.parse(generated))),
+    ).toBe(true);
+    expect(
+      await generateRustPolicy({ root, input: single, mode: "check" }),
+    ).toEqual([]);
     await generateRustPolicy({ root, input: single, mode: "write" });
     expect(await readFile(file, "utf8")).toBe(generated);
   });

@@ -2,8 +2,8 @@ import { readdir, readFile, stat } from "node:fs/promises";
 import { join, posix } from "node:path";
 import picomatch from "picomatch";
 
-import { parseRustToml } from "./rust-toml";
 import { checkGeneratedOutput } from "./generated-file";
+import { parseRustToml } from "./rust-toml";
 
 const record = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -36,7 +36,9 @@ const safeManifest = async (root: string, directory: string) => {
   await checkRealAncestors(root, directory);
   const path = join(root, directory, "Cargo.toml");
   const output = await checkGeneratedOutput(path);
-  return output === undefined ? undefined : parseRustToml(await readFile(path, "utf8"));
+  return output === undefined
+    ? undefined
+    : parseRustToml(await readFile(path, "utf8"));
 };
 
 /** Keep globstar states alive while consuming only actual directory components. */

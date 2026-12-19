@@ -1,7 +1,6 @@
 import { readFile, realpath } from "node:fs/promises";
 import { join } from "node:path";
 
-import { parseRustToml } from "./rust-toml";
 import { checkGeneratedOutput, writeGeneratedFile } from "./generated-file";
 import {
   memberOwnershipHeader,
@@ -10,6 +9,7 @@ import {
   removePreviousMemberPolicy,
   removePreviousPolicy,
 } from "./rust-policy-ownership";
+import { parseRustToml } from "./rust-toml";
 import { rustWorkspaceMembers } from "./rust-workspace-members";
 
 declare const STLL_RUST_TEMPLATES: Record<string, string>;
