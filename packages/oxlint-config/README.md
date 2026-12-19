@@ -37,6 +37,23 @@ export default library({
 });
 ```
 
+The [branded cast rule](https://bun.com/docs/lint/rules/bun/no-cast-to-brand)
+requires a list of exported types and the modules that own them. A severity
+alone checks nothing. In a project where `src/ids.ts` exports `UserId`, use
+this `rules` option in `library()` to restrict casts to the owning module.
+
+```ts
+export default library({
+  rules: {
+    ...bunRules,
+    "bun/no-cast-to-brand": [
+      "error",
+      { branded: [{ module: "src/ids", type: "UserId" }] },
+    ],
+  },
+});
+```
+
 The preset includes the shared `stella-lowercase` and `no-raw-colors`
 JavaScript plugins. The separate `@stll/oxlint-plugin` package provides
 portable safety and route-query rules. See the
