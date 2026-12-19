@@ -6,6 +6,8 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
+import manifest from "../package.json";
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -117,6 +119,10 @@ if [[ "$*" == "run test" ]]; then test -f packages/oxlint-config/dist/built; fi
       expect(commands.indexOf("run test")).toBeGreaterThan(
         commands.indexOf("run build"),
       );
+      expect(commands).not.toContain("run typecheck");
+      expect(commands.filter((step) => step === "run lint")).toHaveLength(1);
+      expect(manifest.scripts.lint).toContain("bun lint --no-script");
+      expect(manifest.scripts.lint).toContain("--type-aware --type-check");
       expect(commands.at(-1)).toBe("run publint");
     }
   } finally {

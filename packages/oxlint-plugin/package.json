@@ -215,7 +215,7 @@
   },
   "scripts": {
     "build": "tsdown",
-    "typecheck": "bun check --no-pretty --all --project=tsconfig.json"
+    "typecheck": "bun check -i --no-pretty --all --project=tsconfig.json"
   },
   "dependencies": {
     "oxc-parser": "0.161.0"

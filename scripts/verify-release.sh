@@ -8,7 +8,6 @@ rm -rf packages/oxlint-config/dist packages/oxlint-plugin/dist packages/time/dis
 bun run build
 bun run check:lockfile-versions
 bun run check:registry-versions
-bun run typecheck
-bun run test
 bun run lint
+bun run test
 bun run publint
