@@ -208,6 +208,30 @@
         "default": "./dist/no-vacuous-throw-assertion.cjs"
       },
       "default": "./dist/no-vacuous-throw-assertion.mjs"
+    },
+    "./no-direct-test-state": {
+      "bun": "./dist/no-direct-test-state.mjs",
+      "import": {
+        "types": "./dist/no-direct-test-state.d.mts",
+        "default": "./dist/no-direct-test-state.mjs"
+      },
+      "require": {
+        "types": "./dist/no-direct-test-state.d.cts",
+        "default": "./dist/no-direct-test-state.cjs"
+      },
+      "default": "./dist/no-direct-test-state.mjs"
+    },
+    "./no-dropped-fake-timers": {
+      "bun": "./dist/no-dropped-fake-timers.mjs",
+      "import": {
+        "types": "./dist/no-dropped-fake-timers.d.mts",
+        "default": "./dist/no-dropped-fake-timers.mjs"
+      },
+      "require": {
+        "types": "./dist/no-dropped-fake-timers.d.cts",
+        "default": "./dist/no-dropped-fake-timers.cjs"
+      },
+      "default": "./dist/no-dropped-fake-timers.mjs"
     }
   },
   "publishConfig": {

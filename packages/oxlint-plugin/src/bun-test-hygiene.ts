@@ -87,7 +87,7 @@
 //   A test whose assertion becomes true through asynchronous work can
 //   therefore race its own application timeout. Tests drive the fake clock in
 //   `act`, then use a synchronous query or assertion. The rule follows
-//   `jest.useFakeTimers()` and `vi.useFakeTimers()` in a test callback and in
+//   fake-timer installations (see fake-timers.ts) in a test callback and in
 //   enclosing `beforeAll`/`beforeEach` callbacks, in hook execution order,
 //   and takes the clock state at the wait: the last installation, or the
 //   last real-timer restoration that is a direct statement of the test (or
@@ -95,15 +95,32 @@
 //   not count, except an installation later in a loop around the wait,
 //   which the next pass runs under. It fails closed: a restoration in a
 //   nested block and installations in exclusive branches count as possibly
-//   leaving fake timers active.
+//   leaving fake timers active. Installations and restorations are those
+//   fake-timers.ts recognises, with its `fakeTimerInstallers` and
+//   `realTimerHelpers` options; a local function of the same name is none.
+//   The rule skips a file that spells neither a retrying query nor an
+//   installation, from the same tables.
 
 import { type Plugin } from "@oxlint/plugins";
 
+import {
+  FAKE_TIMER_OPTION,
+  type FakeTimerOption,
+  installsFakeTimers,
+  mentionsFakeTimerInstall,
+  readFakeTimerOption,
+  type RealTimerLookup,
+  restoresRealTimers,
+} from "./fake-timers.ts";
 import { definePlugin } from "./plugin.ts";
+import { moduleExportListSchema, optionsRecord } from "./rule-options.ts";
 import {
   aliasInitializer,
+  directTrustedReference,
   isTrustedGlobal,
-  trustedGlobalName,
+  POLARITY,
+  REFERENCE_ROOT,
+  type TrustedReference as ResolvedReference,
 } from "./trusted-names.ts";
 import {
   getPropertyName,
@@ -172,13 +189,20 @@ const TEST_FRAMEWORK_MODULES = new Set([
   "vitest",
   "@jest/globals",
 ]);
-const FAKE_TIMER_OWNERS = new Set(["jest", "vi"]);
-const FAKE_TIMER_INSTALL = "useFakeTimers";
-const REAL_TIMER_RESTORE = "useRealTimers";
-// `restoreRealTimers()` from `@stll/test-kit`, matched by name.
-const REAL_TIMER_HELPER = "restoreRealTimers";
-const RETRYING_QUERY = /^(?:waitFor|waitForElementToBeRemoved|findBy[A-Z].*)$/u;
-const FAKE_TIMER_PREFILTER = /useFakeTimers|waitFor|findBy/u;
+// Testing Library's retrying queries: these waits and every `findBy*`.
+const RETRYING_WAITS: ReadonlySet<string> = new Set([
+  "waitFor",
+  "waitForElementToBeRemoved",
+]);
+const FIND_QUERY_PREFIX = "findBy";
+const FIND_QUERY = new RegExp(`^${FIND_QUERY_PREFIX}[A-Z]`, "u");
+const isRetryingQuery = (name: string) =>
+  RETRYING_WAITS.has(name) || FIND_QUERY.test(name);
+// A report needs a retrying query, matched by its name, and an
+// installation, so a file spelling either one not at all is skipped.
+const mentionsRetryingQuery = (text: string) =>
+  text.includes(FIND_QUERY_PREFIX) ||
+  [...RETRYING_WAITS].some((name) => text.includes(name));
 const LOOP_TYPES: ReadonlySet<string> = new Set([
   "DoWhileStatement",
   "ForInStatement",
@@ -402,23 +426,39 @@ type TrustedReference =
   | { type: typeof TRUSTED.global; globalName: string }
   | { type: typeof TRUSTED.bunTest; imported: string };
 
-// A name is trusted as a global the file does not declare (see
-// trusted-names.ts) or as a `bun:test` export. A local, parameter or other
-// import with the same name never is, so it cannot stand in for `process`,
-// `Boolean` or `test`.
+// What a name is by itself (see directTrustedReference): a global the file
+// does not declare or a `bun:test` export. A local, parameter or other import
+// with the same name never is, so it cannot stand in for `process`, `Boolean`
+// or `test`.
+const frameworkReference = (
+  reference: ResolvedReference | null,
+): TrustedReference | null => {
+  if (reference === null) {
+    return null;
+  }
+  const { root, path } = reference;
+  switch (root.type) {
+    case REFERENCE_ROOT.global: {
+      const [globalName] = path;
+      return path.length === 1 && globalName !== undefined
+        ? { type: TRUSTED.global, globalName }
+        : null;
+    }
+    case REFERENCE_ROOT.import:
+      return path.length === 0 && root.source === BUN_TEST_MODULE
+        ? { type: TRUSTED.bunTest, imported: root.imported }
+        : null;
+    default:
+      root satisfies never;
+      throw new Error(`unknown reference root ${String(root)}`);
+  }
+};
+
 const trustedReference = (
   context: ScopeContext,
   node: unknown,
-): TrustedReference | null => {
-  const globalName = trustedGlobalName(context, node);
-  if (globalName !== null) {
-    return { type: TRUSTED.global, globalName };
-  }
-  const binding = resolveImportedExpressionForEnforcement(context, node);
-  return binding?.source === BUN_TEST_MODULE
-    ? { type: TRUSTED.bunTest, imported: binding.imported }
-    : null;
-};
+): TrustedReference | null =>
+  frameworkReference(directTrustedReference(context, node));
 
 // The `bun:test` registration a call performs, following the callee chain
 // through member modifiers (`.only`, `["skip"]`), modifier calls
@@ -1046,10 +1086,11 @@ const startsAtTestFunction = (
   if (root === null) {
     return false;
   }
-  if (trustedReference(context, root) !== null) {
+  const direct = directTrustedReference(context, root);
+  if (frameworkReference(direct) !== null) {
     return true;
   }
-  if (resolveImportedExpressionForEnforcement(context, root) !== null) {
+  if (direct?.root.type === REFERENCE_ROOT.import) {
     return false;
   }
   const init = aliasInitializer(context, root);
@@ -1068,8 +1109,10 @@ const isProgram = (node: unknown): boolean =>
   isAstNode(node) && node.type === "Program";
 
 // The name a local binding is declared or referenced under, for matching a
-// module mock or spy with the calls on it. It never decides that a name is a
-// global or a framework export; trustedReference does.
+// module mock or spy with the calls on it, and a retrying query by its name
+// (a lookalike is reported too). It never decides that a name is a global, a
+// framework export or a real-timer helper; trustedReference and the helper's
+// import do.
 const bindingName = (node: unknown): string | null =>
   isIdentifier(node) ? node.name : null;
 
@@ -1361,24 +1404,18 @@ const testFrameworkExport = (
   context: ScopeContext,
   expression: unknown,
 ): string | null => {
-  const binding = resolveImportedExpressionForEnforcement(context, expression);
-  if (binding !== null) {
-    return TEST_FRAMEWORK_MODULES.has(binding.source) ? binding.imported : null;
+  const reference = directTrustedReference(context, expression);
+  if (reference === null) {
+    return null;
   }
-  const reference = trustedReference(context, expression);
-  return reference?.type === TRUSTED.global ? reference.globalName : null;
-};
-
-// The framework object a timer call goes through: `jest` for
-// `jest.useFakeTimers()`.
-const timerFrameworkExport = (
-  context: ScopeContext,
-  callee: unknown,
-): string | null => {
-  const expression = unwrapExpression(callee);
-  return isAstNode(expression) && expression.type === "MemberExpression"
-    ? testFrameworkExport(context, expression.object)
-    : null;
+  const { root, path } = reference;
+  if (root.type === REFERENCE_ROOT.import) {
+    return path.length === 0 && TEST_FRAMEWORK_MODULES.has(root.source)
+      ? root.imported
+      : null;
+  }
+  const [name] = path;
+  return path.length === 1 && name !== undefined ? name : null;
 };
 
 const plugin: Plugin = definePlugin({
@@ -1435,6 +1472,16 @@ const plugin: Plugin = definePlugin({
     "no-wait-for-under-fake-timers": {
       meta: {
         type: "problem",
+        schema: [
+          {
+            type: "object",
+            properties: {
+              [FAKE_TIMER_OPTION.installers]: moduleExportListSchema,
+              [FAKE_TIMER_OPTION.restorers]: moduleExportListSchema,
+            },
+            additionalProperties: false,
+          },
+        ],
         messages: {
           fakeTimerWait:
             "Testing Library retries advance fake timers and can fire application timeouts. Drive the clock explicitly inside `act`, then assert synchronously.",
@@ -1447,6 +1494,12 @@ const plugin: Plugin = definePlugin({
         const hooks: { callback: AstNode; kind: HookExport }[] = [];
         const suiteCallbacks: AstNode[] = [];
         const ownerCallbacks: AstNode[] = [];
+        let timerLookup: RealTimerLookup = {
+          context,
+          importer: "",
+          installers: [],
+          restorers: [],
+        };
 
         const startsBefore = (candidate: AstNode, node: AstNode) =>
           candidate.range[0] < node.range[0];
@@ -1508,24 +1561,41 @@ const plugin: Plugin = definePlugin({
             hooks.length = 0;
             suiteCallbacks.length = 0;
             ownerCallbacks.length = 0;
-            return FAKE_TIMER_PREFILTER.test(context.sourceCode.text);
+            const label = "bun-test-hygiene/no-wait-for-under-fake-timers";
+            const options = optionsRecord(
+              label,
+              context.options.at(0),
+              Object.values(FAKE_TIMER_OPTION),
+            );
+            const read = (option: FakeTimerOption) =>
+              readFakeTimerOption(
+                { label: `${label}: \`${option}\``, cwd: context.cwd },
+                option,
+                options[option],
+              );
+            timerLookup = {
+              context,
+              importer: context.filename,
+              installers: read(FAKE_TIMER_OPTION.installers),
+              restorers: read(FAKE_TIMER_OPTION.restorers),
+            };
+            const { text } = context.sourceCode;
+            return (
+              mentionsRetryingQuery(text) &&
+              mentionsFakeTimerInstall(text, timerLookup.installers)
+            );
           },
           CallExpression(node) {
             if (!isAstNode(node)) {
               return;
             }
-            const property = memberPropertyName(node.callee);
-            const calleeName = bindingName(node.callee) ?? property;
-            const owner = timerFrameworkExport(context, node.callee);
-            const isTimerOwner = owner !== null && FAKE_TIMER_OWNERS.has(owner);
-            if (property === FAKE_TIMER_INSTALL && isTimerOwner) {
+            const calleeName =
+              bindingName(node.callee) ?? memberPropertyName(node.callee);
+            if (installsFakeTimers(timerLookup, node, POLARITY.reports)) {
               fakeTimerCalls.push(node);
               return;
             }
-            if (
-              (property === REAL_TIMER_RESTORE && isTimerOwner) ||
-              calleeName === REAL_TIMER_HELPER
-            ) {
+            if (restoresRealTimers(timerLookup, node, POLARITY.allows)) {
               realTimerCalls.push(node);
               return;
             }
@@ -1556,7 +1626,7 @@ const plugin: Plugin = definePlugin({
               }
               return;
             }
-            if (calleeName !== null && RETRYING_QUERY.test(calleeName)) {
+            if (calleeName !== null && isRetryingQuery(calleeName)) {
               waits.push(node);
             }
           },

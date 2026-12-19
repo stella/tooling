@@ -19,6 +19,8 @@ export default defineConfig({
     "src/no-wall-clock-bound.ts",
     "src/no-object-shape-mutation.ts",
     "src/no-vacuous-throw-assertion.ts",
+    "src/no-direct-test-state.ts",
+    "src/no-dropped-fake-timers.ts",
   ],
   format: ["esm", "cjs"],
   dts: { generator: "oxc" },

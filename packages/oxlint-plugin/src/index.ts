@@ -129,6 +129,28 @@ export const testTimingRules: {
   "test-timing/no-unreasoned-timeout": "error",
 };
 
+export const noDirectTestStatePluginSpecifier =
+  "@stll/oxlint-plugin/no-direct-test-state";
+export const noDroppedFakeTimersPluginSpecifier =
+  "@stll/oxlint-plugin/no-dropped-fake-timers";
+
+// Process state a test leaves behind: the environment, validated
+// configuration and a fake clock. `no-direct-test-state` checks test files
+// and its `helperDirs`; `no-dropped-fake-timers` checks every file it is
+// enabled for, so scope it to tests and test helpers in the configuration.
+export const testStatePluginSpecifiers: string[] = [
+  noDirectTestStatePluginSpecifier,
+  noDroppedFakeTimersPluginSpecifier,
+];
+
+export const testStateRules: {
+  "no-direct-test-state/no-direct-test-state": "error";
+  "no-dropped-fake-timers/no-dropped-fake-timers": "error";
+} = {
+  "no-direct-test-state/no-direct-test-state": "error",
+  "no-dropped-fake-timers/no-dropped-fake-timers": "error",
+};
+
 export const noObjectShapeMutationPluginSpecifier =
   "@stll/oxlint-plugin/no-object-shape-mutation";
 

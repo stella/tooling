@@ -53,11 +53,11 @@ describe("readConfiguredBaseline", () => {
       ],
       [
         'import { stll } from "./lint-settings.ts";\nexport default { settings: { ...stll } };',
-        "settings has a spread, computed key, method or accessor",
+        "settings has a spread, computed key, method, accessor or __proto__ key",
       ],
       [
         'const key = "stll";\nexport default { settings: { [key]: {} } };',
-        "settings has a spread, computed key, method or accessor",
+        "settings has a spread, computed key, method, accessor or __proto__ key",
       ],
       [
         "export default { settings: { stll: { baseline: {} } } };",
@@ -98,11 +98,47 @@ describe("readConfiguredBaseline", () => {
       ],
       [
         'export default { settings: { stll: { get baseline() { return { file: "b.json" }; } } } };',
-        "settings.stll has a spread, computed key, method or accessor",
+        "settings.stll has a spread, computed key, method, accessor or __proto__ key",
       ],
     ] as const)
       expect(() => readConfiguredBaseline("oxlint.config.ts", text)).toThrow(
         detail,
+      );
+  });
+
+  test("a __proto__ key on the path fails", () => {
+    for (const text of [
+      'import shared from "./shared.ts";\nexport default { settings: { __proto__: shared } };',
+      'import shared from "./shared.ts";\nexport default { settings: { stll: { "__proto__": shared } } };',
+    ])
+      expect(() => readConfiguredBaseline("oxlint.config.ts", text)).toThrow(
+        "has a spread, computed key, method, accessor or __proto__ key",
+      );
+  });
+
+  test("a repeated key reads its last value, as at run time", () => {
+    expect(
+      readConfiguredBaseline(
+        "oxlint.config.ts",
+        'export default { settings: { stll: { baseline: { file: "a.json", file: "b.json" } } } };',
+      ),
+    ).toBe("b.json");
+    expect(
+      readConfiguredBaseline(
+        "oxlint.config.ts",
+        'export default { settings: { stll: { baseline: { file: "a.json" } } }, settings: {} };',
+      ),
+    ).toBeUndefined();
+  });
+
+  test("type assertions inside the setting are looked through", () => {
+    for (const text of [
+      'type Settings = Record<string, unknown>;\nexport default { settings: { stll: { baseline: { file: "lint/baseline.json" } } } satisfies Settings };',
+      'export default { settings: { stll: { baseline: { file: "lint/baseline.json" as const } } } };',
+      'export default { settings: { stll: ({ baseline: { file: "lint/baseline.json" } }) as object } };',
+    ])
+      expect(readConfiguredBaseline("oxlint.config.ts", text)).toBe(
+        "lint/baseline.json",
       );
   });
 
@@ -156,6 +192,11 @@ describe("readConfiguredBaseline", () => {
     expect(
       readConfiguredBaseline(".oxlintrc.json", JSON.stringify({ extends: [] })),
     ).toBeUndefined();
+    for (const text of [
+      "export default { extends: [] };",
+      "export default { extends: [] as const, settings: {} };",
+    ])
+      expect(readConfiguredBaseline("oxlint.config.ts", text)).toBeUndefined();
   });
 
   test("the literal is validated like the runtime setting", () => {

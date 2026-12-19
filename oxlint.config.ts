@@ -13,6 +13,7 @@ import {
   routeQueryRules,
   testReliabilityPluginSpecifiers,
   testReliabilityRules,
+  testStatePluginSpecifiers,
   testTimingPluginSpecifiers,
 } from "./packages/oxlint-plugin/src/index";
 
@@ -25,6 +26,7 @@ const fixtureSleepModules = [
   { module: `./${TEST_TIMING_FIXTURES}/helpers/nap`, name: "default" },
 ];
 const fixturePlaywrightHelpers = [`./${TEST_TIMING_FIXTURES}/helpers/test.ts`];
+const TEST_STATE_FIXTURES = "packages/oxlint-plugin/fixtures/test-state";
 
 const unsafeAnyOff = Object.fromEntries(
   Object.keys(unsafeAnyRules).map((rule) => [rule, "off" as const]),
@@ -43,6 +45,7 @@ export default library({
     ...routeQueryPluginSpecifiers,
     ...testReliabilityPluginSpecifiers,
     ...testTimingPluginSpecifiers,
+    ...testStatePluginSpecifiers,
   ],
   overrides: [
     {
@@ -139,6 +142,61 @@ export default library({
         ],
       },
     },
+    {
+      files: [
+        "packages/oxlint-plugin/fixtures/__tests__/fake-timers/real-timer-helpers-option.fixture.ts",
+      ],
+      rules: {
+        "bun-test-hygiene/no-wait-for-under-fake-timers": [
+          "error",
+          {
+            realTimerHelpers: [
+              {
+                module:
+                  "./packages/oxlint-plugin/fixtures/__tests__/fake-timers/clock.ts",
+                name: "backToRealTime",
+              },
+            ],
+            fakeTimerInstallers: [
+              {
+                module:
+                  "./packages/oxlint-plugin/fixtures/__tests__/fake-timers/clock.ts",
+                name: "toFakeTime",
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      files: [
+        "packages/oxlint-plugin/fixtures/__tests__/no-dropped-fake-timers*.fixture.ts",
+      ],
+      rules: { "no-dropped-fake-timers/no-dropped-fake-timers": "error" },
+    },
+    {
+      // The rule itself skips files outside test files and `helperDirs`.
+      files: [`${TEST_STATE_FIXTURES}/**/*.ts`],
+      rules: {
+        "no-direct-test-state/no-direct-test-state": [
+          "error",
+          {
+            fixtureModules: [
+              "@stll/test-kit/test-state",
+              `./${TEST_STATE_FIXTURES}/fixture-package/src/test-state.ts`,
+            ],
+            preloadFiles: [
+              `./${TEST_STATE_FIXTURES}/helpers/setup-env.ts`,
+              `./${TEST_STATE_FIXTURES}/helpers/preload-hooks.ts`,
+            ],
+            helperDirs: [`./${TEST_STATE_FIXTURES}/helpers`],
+            pathAliases: {
+              "@fixture-config/": `./${TEST_STATE_FIXTURES}/config/`,
+            },
+          },
+        ],
+      },
+    },
     // Each test-timing fixture enables only the rule it covers, with the
     // options its header names.
     {
@@ -146,6 +204,22 @@ export default library({
         "packages/oxlint-plugin/fixtures/__tests__/no-wall-clock-bound.fixture.ts",
       ],
       rules: { "test-timing/no-real-time-wait": "error" },
+    },
+    {
+      files: [
+        "packages/oxlint-plugin/fixtures/__tests__/no-wall-clock-bound-temporal-modules.fixture.ts",
+      ],
+      rules: {
+        "no-wall-clock-bound/no-wall-clock-bound": [
+          "error",
+          {
+            temporalModules: [
+              "@fixture/time",
+              "./packages/oxlint-plugin/fixtures/no-wall-clock-bound-time",
+            ],
+          },
+        ],
+      },
     },
     {
       files: [`${TEST_TIMING_FIXTURES}/real-time-wait*.fixture.ts`],
