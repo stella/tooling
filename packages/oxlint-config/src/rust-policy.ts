@@ -13,6 +13,7 @@ import { parseRustToml } from "./rust-toml";
 import { rustWorkspaceMembers } from "./rust-workspace-members";
 
 declare const STLL_RUST_TEMPLATES: Record<string, string>;
+const array = (value: unknown): value is unknown[] => Array.isArray(value);
 const record = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 const keys = (value: Record<string, unknown>, allowed: string[]) => {
@@ -178,7 +179,7 @@ export const generateRustPolicy = async ({
     )
       throw new Error("exception must preserve the policy value type");
     if (exception.mode === "append") {
-      if (!Array.isArray(previous) || !Array.isArray(exception.value))
+      if (!array(previous) || !array(exception.value))
         throw new Error("append requires a policy array");
       table[last] = [...previous, ...exception.value];
     } else {
