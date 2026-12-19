@@ -4,6 +4,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -11,6 +12,7 @@ import {
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 import {
   assertTsdownBuildExtensions,
@@ -466,6 +468,33 @@ test("the CLI loader parser transpiles TypeScript configs and their relative imp
     rmSync(directory, { recursive: true, force: true });
   }
 }, 45_000);
+
+test("the dual build is bound to the tooling checkout", async () => {
+  const directory = mkdtempSync(path.join(tmpdir(), "publish-dual-"));
+  try {
+    const member = path.join(directory, "packages/time");
+    mkdirSync(member, { recursive: true });
+    const data = readFileSync(
+      new URL("../../time/package.json", import.meta.url),
+      "utf8",
+    );
+    writeFileSync(path.join(member, "package.json"), data);
+    await expect(resolvePublishBuildTarget(member, "npm")).rejects.toThrow(
+      "exact single invocation",
+    );
+    await expect(
+      resolvePublishBuildTarget(
+        fileURLToPath(new URL("../../time", import.meta.url)),
+        "npm",
+      ),
+    ).resolves.toEqual({
+      type: "javascript",
+      targets: ["esnext"],
+    });
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
 
 const bunLibraryBuild =
   "bun build src/index.ts src/worker.ts --outdir=dist --target=bun --packages=external --splitting --sourcemap=linked --entry-naming='[name].mjs' --dts";

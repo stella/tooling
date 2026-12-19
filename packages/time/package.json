@@ -43,7 +43,7 @@
     "access": "public"
   },
   "scripts": {
-    "build": "tsdown",
+    "build": "bun ../../scripts/build-library.ts",
     "typecheck": "bun check -i --no-pretty --all --project=tsconfig.json",
     "test": "bun test src"
   },

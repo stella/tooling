@@ -756,6 +756,12 @@ The resolver accepts exact single build invocations (`tsdown`, `vite build`,
 environment prefixes, launchers, directory changes, workspace filters, CLI
 overrides, and pre/post build lifecycle scripts fail.
 
+The three dual-format libraries in the tooling checkout use the repository's
+own `scripts/build-library.ts`. Bun derives the ESM and CommonJS entry points
+from each manifest and emits linked maps and paired declarations. The build
+records `esnext` and keeps the published Node floor under test. An identically
+named script in a consumer checkout is outside this adapter.
+
 For Bun ESM packages, list one or more literal `src/<name>.ts` entry points
 before the fixed flags. Bun emits modern JavaScript without a language-level
 transform target, so the contract records `esnext`.
