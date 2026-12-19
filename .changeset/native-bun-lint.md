@@ -1,4 +1,5 @@
 ---
+"@stll/test-kit": patch
 "@stll/oxlint-config": minor
 "@stll/oxlint-plugin": patch
 ---
