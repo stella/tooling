@@ -76,9 +76,9 @@ const local = { sleep: async (_ms: number) => {} };
 const { sleep: localSleep } = local;
 // expect-clean: test-timing/no-real-time-wait
 await localSleep(10);
-// A local that may hold something else is not trusted.
+// A local that may still hold a sleep is reported, whatever else it may hold.
 // oxlint-disable-next-line no-useless-assignment -- fixture: an earlier value a closure could keep
 let rest = Bun.sleep;
 rest = localSleep;
-// expect-clean: test-timing/no-real-time-wait
+// oxlint-disable-next-line test-timing/no-real-time-wait -- fixture
 await rest(10);

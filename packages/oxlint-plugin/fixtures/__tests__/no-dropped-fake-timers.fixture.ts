@@ -33,6 +33,19 @@ useRealTimers();
 // oxlint-disable-next-line no-dropped-fake-timers/no-dropped-fake-timers
 dropAll();
 
+// A local that may still hold a dropping method, and a pre-bound call.
+declare const keepTimers: () => () => void;
+// oxlint-disable-next-line no-useless-assignment -- fixture: an earlier value a closure could keep
+let drop = jest.useRealTimers;
+drop = keepTimers();
+// oxlint-disable-next-line no-dropped-fake-timers/no-dropped-fake-timers
+drop();
+// oxlint-disable-next-line no-dropped-fake-timers/no-dropped-fake-timers
+jest.useRealTimers.bind(jest, 0)();
+declare const dropArgs: [];
+// oxlint-disable-next-line no-dropped-fake-timers/no-dropped-fake-timers
+vi.clearAllTimers.bind(vi, ...dropArgs)();
+
 declare const page: { clock: { clearAllTimers: () => void } };
 const scheduler = { useRealTimers: () => undefined };
 

@@ -216,6 +216,9 @@ const races = async () => {
   const setTimeoutPromise = new Promise((resolve) => setTimeout(resolve, 200));
   // oxlint-disable-next-line no-wall-clock-bound/no-wall-clock-bound -- fixture
   await Promise.race([closed.promise, setTimeoutPromise]);
+  const boundDelay = timerDelay.bind(null);
+  // oxlint-disable-next-line no-wall-clock-bound/no-wall-clock-bound -- fixture
+  await Promise.race([closed.promise, boundDelay(200)]);
   const nonTimerPromise = closed.promise;
   // expect-clean: no-wall-clock-bound/no-wall-clock-bound
   await Promise.race([sleeping.promise, reservation, nonTimerPromise]);
@@ -243,6 +246,11 @@ const nodeGlobalObject = () => {
   const started = global.Date.now();
   // oxlint-disable-next-line no-wall-clock-bound/no-wall-clock-bound -- fixture
   expect(global.Date.now() - started).toBeLessThan(100);
+  // oxlint-disable-next-line no-wall-clock-bound/no-wall-clock-bound -- fixture
+  globalThis.expect(global.Date.now() - started).toBeLessThan(100);
+  const { expect: check } = globalThis;
+  // oxlint-disable-next-line no-wall-clock-bound/no-wall-clock-bound -- fixture
+  check(global.Date.now() - started).toBeLessThan(100);
 };
 
 const clockAliases = () => {

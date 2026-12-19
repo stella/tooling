@@ -23,8 +23,9 @@
 
 import type { Plugin } from "@oxlint/plugins";
 
-import { REAL_TIMER_RESTORE, timerMethod } from "./fake-timers.ts";
+import { calledTimerMethod, REAL_TIMER_RESTORE } from "./fake-timers.ts";
 import { definePlugin } from "./plugin.ts";
+import { POLARITY } from "./trusted-names.ts";
 
 const RULE = "no-dropped-fake-timers";
 
@@ -47,8 +48,13 @@ const plugin: Plugin = definePlugin({
       createOnce(context) {
         return {
           CallExpression(node) {
-            const method = timerMethod(context, node.callee);
-            if (method === null || !DROPPING_METHODS.has(method)) {
+            const method = calledTimerMethod(
+              context,
+              node.callee,
+              DROPPING_METHODS,
+              POLARITY.reports,
+            );
+            if (method === null) {
               return;
             }
             context.report({

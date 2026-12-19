@@ -53,9 +53,9 @@
 //     `sleepModules: [{ module, name }]`, sleep helpers built on the global
 //       `setTimeout` (so fake timers drive them); `name: "default"` names a
 //       default export
-//     `fakeTimerInstallers: [{ module, name }]` (default `[{ module:
-//       "@stll/test-kit", name: "useFakeTimers" }]`), functions that install
-//       fake timers for the test process
+//     `fakeTimerInstallers: [{ module, name }]` (default `@stll/test-kit`'s
+//       and `sinon`'s `useFakeTimers`), functions that install fake timers
+//       for the test process
 //
 // no-polling-loop
 //   Flagged: a `for`, `while` or `do`-`while` loop that waits on the clock or
@@ -146,10 +146,12 @@ import {
 } from "./rule-options.ts";
 import {
   aliasInitializer,
+  findTrustedReference,
   isTrustedGlobal,
   isTrustedGlobalPath,
+  POLARITY,
+  REFERENCE_ROOT,
   trustedGlobalName,
-  trustedGlobalPath,
 } from "./trusted-names.ts";
 import {
   EXPRESSION_WRAPPER_TYPES,
@@ -548,7 +550,7 @@ const isGlobalFunction = (
   context: ScopeContext,
   node: unknown,
   name: string,
-): boolean => isTrustedGlobalPath(context, node, [name]);
+): boolean => isTrustedGlobalPath(context, node, [name], POLARITY.reports);
 
 /** A real-clock wait: how it is spelled, and whether fake timers drive it. */
 type Wait = { pattern: string; fakeable: boolean };
@@ -729,13 +731,17 @@ const realTimeWait = (
       ? { pattern: timer, fakeable: true }
       : null;
   }
-  const globalPath = trustedGlobalPath(context, callee);
-  const bunSleep = globalPath?.length === 2 ? globalPath.at(1) : undefined;
-  if (
-    globalPath?.at(0) === BUN_GLOBAL &&
-    bunSleep !== undefined &&
-    BUN_SLEEPS.has(bunSleep)
-  ) {
+  const bunSleep = findTrustedReference(
+    context,
+    callee,
+    POLARITY.reports,
+    ({ root, path }) =>
+      root.type === REFERENCE_ROOT.global &&
+      path.length === 2 &&
+      path[0] === BUN_GLOBAL &&
+      BUN_SLEEPS.has(path[1] ?? ""),
+  )?.path.at(1);
+  if (bunSleep !== undefined) {
     return { pattern: `${BUN_GLOBAL}.${bunSleep}`, fakeable: false };
   }
   if (isPromisifiedTimer(context, callee)) {
@@ -1580,7 +1586,11 @@ const plugin: Plugin = definePlugin({
             return mentionsWait(context.sourceCode.text, WAIT_NAMES, sleeps);
           },
           CallExpression(node) {
-            fakeTimers ||= installsFakeTimers(fakeTimerLookup, node);
+            fakeTimers ||= installsFakeTimers(
+              fakeTimerLookup,
+              node,
+              POLARITY.allows,
+            );
             record(node);
           },
           NewExpression(node) {

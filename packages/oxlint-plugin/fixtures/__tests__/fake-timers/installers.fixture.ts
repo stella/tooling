@@ -28,6 +28,17 @@ test("sinon through its default export", async () => {
   await waitFor(() => true);
 });
 
+declare const noop: () => () => void;
+
+test("a local that may still hold an installer", async () => {
+  // oxlint-disable-next-line no-useless-assignment -- fixture: an earlier value a closure could keep
+  let install = jest.useFakeTimers;
+  install = noop();
+  install();
+  // oxlint-disable-next-line bun-test-hygiene/no-wait-for-under-fake-timers
+  await waitFor(() => true);
+});
+
 test("a returned sinon clock", async () => {
   const clock = sinon.useFakeTimers();
   clock.restore();

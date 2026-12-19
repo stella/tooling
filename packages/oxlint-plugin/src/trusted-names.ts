@@ -6,9 +6,10 @@
 // (unresolved, or a built-in the scope analysis lists without a definition);
 // imports are trusted by their declaration through
 // `resolveImportedExpressionForEnforcement`, never by their local name.
-// Locals are followed to every value they can hold
-// (`resolveTrustedReferences`); a rule that needs one answer takes
-// `resolveTrustedReference`, which is null unless all of them agree.
+// Locals are followed to every value they can hold. Every lookup names its
+// polarity: a check that reports matches when any value matches, and a
+// check that allows or suppresses matches only when every value matches,
+// nothing is unknown and no call arguments are pre-bound.
 // src/trusted-names.test.ts keeps every other name read out of the rules.
 
 import {
@@ -126,7 +127,7 @@ const memberOf = (
  * Every trusted reference a value can be, and whether some value it can hold
  * is none (`opaque`): a parameter, a call result, a computed key.
  */
-export type TrustedReferences = {
+type TrustedReferences = {
   references: readonly TrustedReference[];
   opaque: boolean;
 };
@@ -216,6 +217,15 @@ const patternPaths = (
     return null;
   }
   for (const property of pattern.properties) {
+    // An object rest copies the source's other own properties, so its
+    // members are the source's.
+    if (isAstNode(property) && property.type === "RestElement") {
+      const found = patternPaths(binding, property.argument);
+      if (found !== null) {
+        return found;
+      }
+      continue;
+    }
     if (!isAstNode(property) || property.type !== "Property") {
       continue;
     }
@@ -231,8 +241,18 @@ const patternPaths = (
   return null;
 };
 
+// Assignments whose result is one of the operands: `a ||= b` leaves `a` or
+// writes `b`. Any other compound operator (`+=`) computes a new value.
+const SELECTING_ASSIGNMENTS: ReadonlySet<string> = new Set([
+  "=",
+  "||=",
+  "&&=",
+  "??=",
+]);
+
 // The pattern a write reference assigns through: the left side of its
-// assignment, or the identifier itself for an update.
+// assignment, or the identifier itself for an update. Null when the write
+// stores a computed value (`a += b`, `a++`) rather than its right side.
 const assignmentPattern = (
   identifier: AstNode,
   writeExpr: unknown,
@@ -241,14 +261,52 @@ const assignmentPattern = (
   let parent: unknown = identifier.parent;
   while (isAstNode(parent)) {
     if (parent.type === "AssignmentExpression") {
+      if (
+        typeof parent.operator !== "string" ||
+        !SELECTING_ASSIGNMENTS.has(parent.operator)
+      ) {
+        return null;
+      }
       return parent.left === child && parent.right === writeExpr
         ? parent.left
         : identifier;
+    }
+    if (parent.type === "UpdateExpression") {
+      return null;
     }
     child = parent;
     parent = parent.parent;
   }
   return identifier;
+};
+
+// Nodes between a parameter's binding and the whole parameter.
+const PARAMETER_PATTERN_PARTS: ReadonlySet<string> = new Set([
+  "AssignmentPattern",
+  "ObjectPattern",
+  "ArrayPattern",
+  "Property",
+  "RestElement",
+]);
+
+// The whole parameter a parameter binding sits in (`{ a = 1 } = {}` for
+// `a`), or null when the binding is not inside one.
+const parameterPattern = (binding: unknown): AstNode | null => {
+  if (!isAstNode(binding)) {
+    return null;
+  }
+  let current: AstNode = binding;
+  while (isAstNode(current.parent)) {
+    const { parent } = current;
+    if (Array.isArray(parent.params) && parent.params.includes(current)) {
+      return current;
+    }
+    if (!PARAMETER_PATTERN_PARTS.has(parent.type)) {
+      return null;
+    }
+    current = parent;
+  }
+  return null;
 };
 
 const BIND = "bind";
@@ -257,10 +315,15 @@ const LOOP_HEADS: ReadonlySet<string> = new Set([
   "ForOfStatement",
 ]);
 
+const FOLLOW = { locals: "locals", none: "none" } as const;
+type Follow = (typeof FOLLOW)[keyof typeof FOLLOW];
+
+type CollectOptions = { seen: ReadonlySet<unknown>; follow: Follow };
+
 const collect = (
   context: ScopeContext,
   node: unknown,
-  seen: ReadonlySet<unknown>,
+  { seen, follow }: CollectOptions,
 ): TrustedReferences => {
   const expression = unwrapExpression(node);
   if (!isAstNode(expression)) {
@@ -276,23 +339,34 @@ const collect = (
     ) {
       return OPAQUE;
     }
-    const fixed = Array.isArray(expression.arguments)
-      ? Math.max(expression.arguments.length - 1, 0)
-      : 0;
-    const target = collect(context, callee.object, seen);
+    const args = Array.isArray(expression.arguments)
+      ? expression.arguments
+      : [];
+    // A spread fixes an unknown number of arguments: the target is still
+    // what gets called, but how many arguments it was given is not known.
+    const spread = args.some(
+      (argument) => isAstNode(argument) && argument.type === "SpreadElement",
+    );
+    const fixed = Math.max(
+      args.filter(
+        (argument) => !isAstNode(argument) || argument.type !== "SpreadElement",
+      ).length - 1,
+      0,
+    );
+    const target = collect(context, callee.object, { seen, follow });
     return {
       references: target.references.map((reference) => ({
         ...reference,
         boundArguments: reference.boundArguments + fixed,
       })),
-      opaque: target.opaque,
+      opaque: target.opaque || spread,
     };
   }
   if (expression.type === "MemberExpression") {
     const key = memberPropertyName(expression);
     return key === null
       ? OPAQUE
-      : following(collect(context, expression.object, seen), [key]);
+      : following(collect(context, expression.object, { seen, follow }), [key]);
   }
   if (!isIdentifierReference(expression)) {
     return OPAQUE;
@@ -328,6 +402,9 @@ const collect = (
           opaque: false,
         };
   }
+  if (follow === FOLLOW.none) {
+    return OPAQUE;
+  }
   // A cycle (`a = a`) adds no value the other writes do not.
   if (seen.has(variable)) {
     return NOTHING;
@@ -346,18 +423,36 @@ const collect = (
     }
     const parts = found.fallbacks.map((fallback) =>
       following(
-        collect(context, fallback.source, nextSeen),
+        collect(context, fallback.source, { seen: nextSeen, follow }),
         fallback.properties,
       ),
     );
     parts.push(
       found.properties === null
         ? OPAQUE
-        : following(collect(context, source, nextSeen), found.properties),
+        : following(
+            collect(context, source, { seen: nextSeen, follow }),
+            found.properties,
+          ),
     );
     return merge(parts);
   };
   const parts: TrustedReferences[] = variable.defs.map((definition) => {
+    if (definition.type === "Parameter") {
+      // A caller may pass anything; a default is one more value.
+      const pattern = parameterPattern(definition.name);
+      const found =
+        pattern === null ? null : patternPaths(definition.name, pattern);
+      return merge([
+        OPAQUE,
+        ...(found?.fallbacks ?? []).map((fallback) =>
+          following(
+            collect(context, fallback.source, { seen: nextSeen, follow }),
+            fallback.properties,
+          ),
+        ),
+      ]);
+    }
     const declarator: unknown = definition.node;
     if (
       definition.type !== "Variable" ||
@@ -370,11 +465,13 @@ const collect = (
       return fromPattern(declarator.id, declarator.init, definition.name);
     }
     // `let clock;` holds nothing callable until a write below; a `for...of`
-    // or `for...in` binding holds whatever the loop yields.
+    // or `for...in` binding holds whatever the loop yields, and an ambient
+    // `declare const` whatever the environment provides.
     const declaration: unknown = declarator.parent;
     return isAstNode(declaration) &&
-      isAstNode(declaration.parent) &&
-      LOOP_HEADS.has(declaration.parent.type)
+      (declaration.declare === true ||
+        (isAstNode(declaration.parent) &&
+          LOOP_HEADS.has(declaration.parent.type)))
       ? OPAQUE
       : NOTHING;
   });
@@ -384,12 +481,14 @@ const collect = (
       !reference.init &&
       isAstNode(reference.identifier)
     ) {
+      const pattern = assignmentPattern(
+        reference.identifier,
+        reference.writeExpr,
+      );
       parts.push(
-        fromPattern(
-          assignmentPattern(reference.identifier, reference.writeExpr),
-          reference.writeExpr,
-          reference.identifier,
-        ),
+        pattern === null
+          ? OPAQUE
+          : fromPattern(pattern, reference.writeExpr, reference.identifier),
       );
     }
   }
@@ -397,73 +496,109 @@ const collect = (
 };
 
 /**
- * Every trusted reference a value can evaluate to, as a root (the global
- * object, or an import) and a property path from it: `Bun.sleep`,
- * `globalThis.Bun.sleep` and `const { sleep } = Bun` are the global
- * `["Bun", "sleep"]`; `jest.useFakeTimers` with `jest` from "bun:test" is
- * that import's `["useFakeTimers"]`, and a namespace member is the export
- * itself. A local is followed through its declaration pattern (object and
- * array destructuring, defaults, static computed keys) and every later
- * write; `.bind` is seen through. A parameter, a call result or a computed
- * key is never trusted and makes the result `opaque`.
+ * How a rule uses a match, which decides what an uncertain value counts as:
+ * - `reports`: the match is reported, so a value that may be the reference
+ *   (any candidate, a pre-bound call included) matches.
+ * - `allows`: the match excuses something (a fake clock, a restoration), so
+ *   a value matches only when it surely is the reference: every candidate
+ *   agrees, none is opaque, and `.bind` fixed no arguments (which would shift
+ *   the call's own).
+ */
+export const POLARITY = { reports: "reports", allows: "allows" } as const;
+export type Polarity = (typeof POLARITY)[keyof typeof POLARITY];
+
+/**
+ * The trusted references a value can evaluate to, under `polarity`, as a
+ * root (the global object, or an import) and a property path from it:
+ * `Bun.sleep`, `globalThis.Bun.sleep` and `const { sleep } = Bun` are the
+ * global `["Bun", "sleep"]`; `jest.useFakeTimers` with `jest` from
+ * "bun:test" is that import's `["useFakeTimers"]`, and a namespace member is
+ * the export itself. A local is followed through its declaration pattern
+ * (object and array destructuring, defaults, static computed keys) and every
+ * later write; `.bind` is seen through. A parameter, a call result, a
+ * computed key or a computed write is never trusted: under `reports` it adds
+ * nothing, under `allows` it empties the result.
  */
 export const resolveTrustedReferences = (
   context: ScopeContext,
   node: unknown,
-): TrustedReferences => collect(context, node, new Set());
-
-const sameReference = (left: TrustedReference, right: TrustedReference) =>
-  left.boundArguments === right.boundArguments &&
-  left.path.length === right.path.length &&
-  left.path.every((part, index) => part === right.path[index]) &&
-  (left.root.type === REFERENCE_ROOT.global
-    ? right.root.type === REFERENCE_ROOT.global
-    : right.root.type === REFERENCE_ROOT.import &&
-      left.root.source === right.root.source &&
-      left.root.imported === right.root.imported);
+  polarity: Polarity,
+): readonly TrustedReference[] => {
+  const { references, opaque } = collect(context, node, {
+    seen: new Set(),
+    follow: FOLLOW.locals,
+  });
+  switch (polarity) {
+    case POLARITY.reports:
+      return references;
+    case POLARITY.allows:
+      return opaque ||
+        references.some(({ boundArguments }) => boundArguments > 0)
+        ? []
+        : references;
+    default:
+      polarity satisfies never;
+      throw new Error(`unknown polarity ${String(polarity)}`);
+  }
+};
 
 /**
- * The one trusted reference a value is, or null when it can be anything else
- * or several things, or `.bind` fixed arguments (which shift the call's own).
+ * The reference `matches` accepts among those a value can evaluate to, under
+ * `polarity`: under `reports` any accepted candidate, under `allows` the
+ * first candidate when every one is accepted. Null when none qualifies.
  */
-export const resolveTrustedReference = (
+export const findTrustedReference = (
+  context: ScopeContext,
+  node: unknown,
+  polarity: Polarity,
+  matches: (reference: TrustedReference) => boolean,
+): TrustedReference | null => {
+  const references = resolveTrustedReferences(context, node, polarity);
+  switch (polarity) {
+    case POLARITY.reports:
+      return references.find(matches) ?? null;
+    case POLARITY.allows:
+      return references.length > 0 && references.every(matches)
+        ? (references[0] ?? null)
+        : null;
+    default:
+      polarity satisfies never;
+      throw new Error(`unknown polarity ${String(polarity)}`);
+  }
+};
+
+/**
+ * What a name or member chain is by itself, without following a local to its
+ * values: a global, an import, or a member of either; null for a local or
+ * anything else. For a rule that walks aliases on its own terms.
+ */
+export const directTrustedReference = (
   context: ScopeContext,
   node: unknown,
 ): TrustedReference | null => {
-  const { references, opaque } = resolveTrustedReferences(context, node);
-  const [first] = references;
-  return !opaque &&
-    first !== undefined &&
-    first.boundArguments === 0 &&
-    references.every((reference) => sameReference(reference, first))
-    ? first
-    : null;
+  const { references, opaque } = collect(context, node, {
+    seen: new Set(),
+    follow: FOLLOW.none,
+  });
+  return opaque ? null : (references[0] ?? null);
 };
 
-/**
- * The global a value is, as a property path from the global object, or null
- * when it is anything else: `["Bun", "sleep"]` for `Bun.sleep`,
- * `globalThis.Bun.sleep`, `const s = Bun.sleep` and `const { sleep } = Bun`;
- * `[]` for the global object.
- */
-export const trustedGlobalPath = (
-  context: ScopeContext,
-  node: unknown,
-): readonly string[] | null => {
-  const reference = resolveTrustedReference(context, node);
-  return reference?.root.type === REFERENCE_ROOT.global ? reference.path : null;
-};
+const samePath = (left: readonly string[], right: readonly string[]) =>
+  left.length === right.length &&
+  left.every((part, index) => part === right[index]);
 
-/** Whether `node` is the global at `path` (see `trustedGlobalPath`). */
+/** Whether `node` is the global at `path` under `polarity`. */
 export const isTrustedGlobalPath = (
   context: ScopeContext,
   node: unknown,
   path: readonly string[],
-): boolean => {
-  const found = trustedGlobalPath(context, node);
-  return (
-    found !== null &&
-    found.length === path.length &&
-    found.every((part, index) => part === path[index])
-  );
-};
+  polarity: Polarity,
+): boolean =>
+  findTrustedReference(
+    context,
+    node,
+    polarity,
+    (reference) =>
+      reference.root.type === REFERENCE_ROOT.global &&
+      samePath(reference.path, path),
+  ) !== null;

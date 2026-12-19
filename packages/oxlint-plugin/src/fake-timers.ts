@@ -28,8 +28,9 @@ import {
 } from "./rule-options.ts";
 import {
   aliasInitializer,
+  findTrustedReference,
+  type Polarity,
   REFERENCE_ROOT,
-  resolveTrustedReference,
   type TrustedReference,
 } from "./trusted-names.ts";
 import {
@@ -81,20 +82,9 @@ export const readFakeTimerOption = (
 ): readonly ConfiguredExport[] =>
   readModuleExportList(scope, value ?? FAKE_TIMER_OPTION_DEFAULTS[option]);
 
-/**
- * The timer method a callee calls on a test framework's `jest` or `vi`
- * (`"useRealTimers"` for `vi.useRealTimers` or a local destructured from
- * it), or null.
- */
-export const timerMethod = (
-  context: ScopeContext,
-  callee: unknown,
-): string | null => {
-  const reference = resolveTrustedReference(context, callee);
-  if (reference === null) {
-    return null;
-  }
-  const { root, path } = reference;
+// The timer method a reference is on a test framework's `jest` or `vi`
+// (`"useRealTimers"` for `vi.useRealTimers`), or null.
+const timerMethodOf = ({ root, path }: TrustedReference): string | null => {
   switch (root.type) {
     case REFERENCE_ROOT.global: {
       const [owner, method] = path;
@@ -115,13 +105,29 @@ export const timerMethod = (
   }
 };
 
+/**
+ * Which of `methods` a callee calls on a test framework's `jest` or `vi`,
+ * also through a local or `.bind`, under `polarity` (see trusted-names.ts),
+ * or null.
+ */
+export const calledTimerMethod = (
+  context: ScopeContext,
+  callee: unknown,
+  methods: ReadonlySet<string>,
+  polarity: Polarity,
+): string | null => {
+  const found = findTrustedReference(context, callee, polarity, (reference) =>
+    methods.has(timerMethodOf(reference) ?? ""),
+  );
+  return found === null ? null : timerMethodOf(found);
+};
+
 // The configured export a reference calls: the import itself, or a member
 // of the module's default export.
-const calledExport = (reference: TrustedReference | null) => {
-  if (reference?.root.type !== REFERENCE_ROOT.import) {
+const calledExport = ({ root, path }: TrustedReference) => {
+  if (root.type !== REFERENCE_ROOT.import) {
     return null;
   }
-  const { root, path } = reference;
   const [member] = path;
   if (path.length === 0) {
     return { source: root.source, imported: root.imported };
@@ -154,46 +160,53 @@ export type FakeTimerLookup = {
 const isCall = (node: unknown): node is AstNode =>
   isAstNode(node) && node.type === "CallExpression";
 
-/** Whether `call` installs fake timers for the test process. */
+/**
+ * Whether `call` installs fake timers for the test process, under
+ * `polarity`: `reports` when the installation is what the rule reports on,
+ * `allows` when it excuses a wait.
+ */
 export const installsFakeTimers = (
   { context, importer, installers }: FakeTimerLookup,
   call: unknown,
-): boolean => {
-  if (!isCall(call)) {
-    return false;
-  }
-  if (timerMethod(context, call.callee) === FAKE_TIMER_INSTALL) {
-    return true;
-  }
-  return includesExport(
-    installers,
-    calledExport(resolveTrustedReference(context, call.callee)),
-    importer,
-  );
-};
+  polarity: Polarity,
+): boolean =>
+  isCall(call) &&
+  findTrustedReference(
+    context,
+    call.callee,
+    polarity,
+    (reference) =>
+      timerMethodOf(reference) === FAKE_TIMER_INSTALL ||
+      includesExport(installers, calledExport(reference), importer),
+  ) !== null;
 
 export type RealTimerLookup = FakeTimerLookup & {
   restorers: readonly ConfiguredExport[];
 };
 
-/** Whether `call` returns the test process to real timers. */
+/**
+ * Whether `call` returns the test process to real timers, under `polarity`.
+ * A clock's `restore()` counts when the clock is a never-reassigned local an
+ * installer returned.
+ */
 export const restoresRealTimers = (
   lookup: RealTimerLookup,
   call: unknown,
+  polarity: Polarity,
 ): boolean => {
   if (!isCall(call)) {
     return false;
   }
   const { context, importer, restorers } = lookup;
-  if (timerMethod(context, call.callee) === REAL_TIMER_RESTORE) {
-    return true;
-  }
   if (
-    includesExport(
-      restorers,
-      calledExport(resolveTrustedReference(context, call.callee)),
-      importer,
-    )
+    findTrustedReference(
+      context,
+      call.callee,
+      polarity,
+      (reference) =>
+        timerMethodOf(reference) === REAL_TIMER_RESTORE ||
+        includesExport(restorers, calledExport(reference), importer),
+    ) !== null
   ) {
     return true;
   }
@@ -202,6 +215,10 @@ export const restoresRealTimers = (
     isAstNode(callee) &&
     callee.type === "MemberExpression" &&
     memberPropertyName(callee) === HANDLE_RESTORE &&
-    installsFakeTimers(lookup, aliasInitializer(context, callee.object))
+    installsFakeTimers(
+      lookup,
+      aliasInitializer(context, callee.object),
+      polarity,
+    )
   );
 };

@@ -68,9 +68,10 @@ import {
 import { isTestFile } from "./test-rule-utils.ts";
 import {
   aliasInitializer,
+  findTrustedReference,
+  POLARITY,
   REFERENCE_ROOT,
   resolveTrustedReferences,
-  trustedGlobalName,
   type TrustedReference,
 } from "./trusted-names.ts";
 import {
@@ -79,7 +80,6 @@ import {
   isAstNode,
   isIdentifierReference,
   memberPropertyName,
-  resolveImportedExpressionForEnforcement,
   resolveVariable,
   type ScopeContext,
   stableInitializer,
@@ -190,7 +190,7 @@ const callablePaths = (
   input: unknown,
   invocation: Invocation = INVOCATION.call,
 ): string[] =>
-  resolveTrustedReferences(lookup.context, input).references.flatMap(
+  resolveTrustedReferences(lookup.context, input, POLARITY.reports).flatMap(
     (reference) => {
       const path = globalPath(lookup, reference)?.join(".");
       if (
@@ -637,29 +637,30 @@ const ORDERED_MATCHERS = new Set([
 // the value was set, so the assertion loses the race on a slow run.
 const AFTER_MATCHERS = new Set(["toBeGreaterThan", "toBeGreaterThanOrEqual"]);
 
-const isExpect = (
-  context: ScopeContext,
-  input: unknown,
-  seen: ReadonlySet<Variable> = new Set(),
-): boolean => {
-  const node = unwrapExpression(input);
-  const binding = resolveImportedExpressionForEnforcement(context, node);
-  if (binding !== null) {
-    return EXPECT_MODULES.has(binding.source) && binding.imported === EXPECT;
-  }
-  if (node?.type === "MemberExpression" && memberPropertyName(node) === SOFT) {
-    return isExpect(context, node.object, seen);
-  }
-  if (trustedGlobalName(context, node) === EXPECT) {
-    return true;
-  }
-  const local = writtenValues(context, node);
-  if (local === null || seen.has(local.variable)) {
-    return false;
-  }
-  const nextSeen = new Set(seen).add(local.variable);
-  return local.values.some((value) => isExpect(context, value, nextSeen));
-};
+// `expect` or `expect.soft` from an assertion module or as a global, also
+// through `globalThis`, a local or destructuring (see trusted-names.ts).
+const isExpect = (context: ScopeContext, input: unknown): boolean =>
+  findTrustedReference(context, input, POLARITY.reports, ({ root, path }) => {
+    let rest: readonly string[] | null;
+    switch (root.type) {
+      case REFERENCE_ROOT.import:
+        rest =
+          EXPECT_MODULES.has(root.source) && root.imported === EXPECT
+            ? path
+            : null;
+        break;
+      case REFERENCE_ROOT.global:
+        rest = path[0] === EXPECT ? path.slice(1) : null;
+        break;
+      default:
+        root satisfies never;
+        throw new Error(`unknown reference root ${String(root)}`);
+    }
+    return (
+      rest !== null &&
+      (rest.length === 0 || (rest.length === 1 && rest[0] === SOFT))
+    );
+  }) !== null;
 
 // --- Timer races -------------------------------------------------------------
 
@@ -719,14 +720,17 @@ const isTimer = (lookup: Lookup, input: unknown): boolean => {
   if (callablePaths(lookup, node.callee).includes("Bun.sleep")) {
     return true;
   }
-  const binding = resolveImportedExpressionForEnforcement(
-    lookup.context,
-    node.callee,
-  );
   return (
-    binding !== null &&
-    TIMER_MODULES.has(binding.source) &&
-    TIMER_HELPERS.has(binding.imported)
+    findTrustedReference(
+      lookup.context,
+      node.callee,
+      POLARITY.reports,
+      ({ root, path }) =>
+        root.type === REFERENCE_ROOT.import &&
+        path.length === 0 &&
+        TIMER_MODULES.has(root.source) &&
+        TIMER_HELPERS.has(root.imported),
+    ) !== null
   );
 };
 

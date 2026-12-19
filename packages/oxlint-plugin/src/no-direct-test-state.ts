@@ -78,8 +78,9 @@ import {
 import { isTestFile } from "./test-rule-utils.ts";
 import {
   aliasInitializer,
-  isTrustedGlobal,
-  trustedGlobalName,
+  findTrustedReference,
+  POLARITY,
+  REFERENCE_ROOT,
 } from "./trusted-names.ts";
 import {
   getPropertyName,
@@ -103,7 +104,6 @@ const DEFAULT_IMPORT = "default";
 const ENVIRONMENT_HOSTS = new Set(["process", "Bun"]);
 const ENVIRONMENT_HOST_MODULES = new Set(["node:process", "process", "bun"]);
 const ENVIRONMENT_EXPORT = "env";
-const GLOBAL_THIS = "globalThis";
 const OBJECT_BUILTIN = "Object";
 const ASSIGN_METHOD = "assign";
 
@@ -536,64 +536,60 @@ const createStateResolver = (lookup: () => StateLookup) => {
     );
   };
 
-  /** `Object.assign`, `Reflect.set` and the like, through stable aliases. */
-  const builtinCall = (input: unknown) => {
-    let callee = unwrapExpression(input);
-    const seen = new Set<unknown>();
-    while (isIdentifierReference(callee) && !seen.has(callee)) {
-      seen.add(callee);
-      const initializer = aliasInitializer(context(), callee);
-      if (initializer === null) {
-        break;
-      }
-      callee = unwrapExpression(initializer);
-    }
-    if (callee?.type !== "MemberExpression") {
-      return null;
-    }
-    const owner = trustedGlobalName(context(), callee.object);
-    return owner === null
-      ? null
-      : { owner, method: memberPropertyName(callee) };
-  };
-
-  const isEnvironmentHost = (
+  /**
+   * Whether a callee may call a global builtin `accepts` names
+   * (`Object.assign`, `Reflect.set`), also through `globalThis`, a local,
+   * destructuring or `.bind` (see trusted-names.ts).
+   */
+  const callsBuiltin = (
     input: unknown,
-    seen = new Set<Variable>(),
-  ): boolean => {
-    const node = unwrapExpression(input);
-    const binding = resolveImportedExpressionForEnforcement(context(), node);
-    if (
-      binding !== null &&
-      ENVIRONMENT_HOST_MODULES.has(binding.source) &&
-      (binding.imported === DEFAULT_IMPORT ||
-        binding.imported === NAMESPACE_IMPORT)
-    ) {
-      return true;
-    }
-    if (isIdentifierReference(node)) {
-      const global = trustedGlobalName(context(), node);
-      if (global !== null) {
-        return ENVIRONMENT_HOSTS.has(global);
-      }
-      const variable = localVariable(context(), node);
-      if (variable === null || seen.has(variable)) {
-        return false;
-      }
-      seen.add(variable);
-      return sourcesOf(variable).some(
-        ({ expression, keys }) =>
-          keys.length === 0 && isEnvironmentHost(expression, new Set(seen)),
-      );
-    }
-    const property = memberPropertyName(node);
-    return (
-      node?.type === "MemberExpression" &&
-      property !== null &&
-      ENVIRONMENT_HOSTS.has(property) &&
-      isTrustedGlobal(context(), node.object, GLOBAL_THIS)
-    );
-  };
+    accepts: (owner: string, method: string) => boolean,
+  ): boolean =>
+    findTrustedReference(
+      context(),
+      input,
+      POLARITY.reports,
+      ({ root, path: members }) => {
+        const [owner, method] = members;
+        return (
+          root.type === REFERENCE_ROOT.global &&
+          members.length === 2 &&
+          owner !== undefined &&
+          method !== undefined &&
+          accepts(owner, method)
+        );
+      },
+    ) !== null;
+
+  /**
+   * Whether a value may be `process` or `Bun` (also `node:process`, `process`
+   * or `bun` imported whole), through the global object, a local or
+   * destructuring.
+   */
+  const isEnvironmentHost = (input: unknown): boolean =>
+    findTrustedReference(
+      context(),
+      input,
+      POLARITY.reports,
+      ({ root, path: members }) => {
+        switch (root.type) {
+          case REFERENCE_ROOT.global:
+            return (
+              members.length === 1 && ENVIRONMENT_HOSTS.has(members[0] ?? "")
+            );
+          case REFERENCE_ROOT.import:
+            return (
+              members.length === 0 &&
+              ENVIRONMENT_HOST_MODULES.has(root.source) &&
+              (root.imported === DEFAULT_IMPORT ||
+                root.imported === NAMESPACE_IMPORT)
+            );
+          default:
+            root satisfies never;
+            throw new Error(`unknown reference root ${String(root)}`);
+        }
+      },
+    ) !== null;
 
   /**
    * What a value is to the test-state check: the shared state itself (the
@@ -631,8 +627,13 @@ const createStateResolver = (lookup: () => StateLookup) => {
       return held.some((value) => value !== null) ? "copy" : null;
     }
     if (node?.type === "CallExpression" && Array.isArray(node.arguments)) {
-      const call = builtinCall(node.callee);
-      if (call?.owner !== OBJECT_BUILTIN || call.method !== ASSIGN_METHOD) {
+      if (
+        !callsBuiltin(
+          node.callee,
+          (owner, method) =>
+            owner === OBJECT_BUILTIN && method === ASSIGN_METHOD,
+        )
+      ) {
         return null;
       }
       // `Object.assign` returns its target, now holding the sources' values.
@@ -676,7 +677,7 @@ const createStateResolver = (lookup: () => StateLookup) => {
 
   const isState = (input: unknown) => provenanceOf(input) === "state";
 
-  return { builtinCall, importedBinding, isEnvironmentHost, isState };
+  return { callsBuiltin, importedBinding, isEnvironmentHost, isState };
 };
 
 /** The `bun:test` registration a call's callee reaches, through modifiers. */
@@ -765,7 +766,7 @@ const plugin: Plugin = definePlugin({
         let fileSetup: AstNode[] = [];
         let nestedFixtures: AstNode[] = [];
 
-        const { builtinCall, importedBinding, isEnvironmentHost, isState } =
+        const { callsBuiltin, importedBinding, isEnvironmentHost, isState } =
           createStateResolver(currentLookup);
 
         const mutates = (input: unknown): boolean => {
@@ -881,10 +882,8 @@ const plugin: Plugin = definePlugin({
                 nestedFixtures.push(node);
               }
             }
-            const call = builtinCall(node.callee);
             if (
-              call !== null &&
-              isReflectiveWrite(call.owner, call.method) &&
+              callsBuiltin(node.callee, isReflectiveWrite) &&
               Array.isArray(node.arguments) &&
               isState(node.arguments.at(0))
             ) {

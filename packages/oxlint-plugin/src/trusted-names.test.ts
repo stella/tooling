@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { parseSync } from "oxc-parser";
 
@@ -303,4 +304,80 @@ describe("names the rules trust", () => {
     expect(expected.length).toBeGreaterThan(10);
     expect(expected.filter((line) => !reported.has(line))).toEqual([]);
   });
+});
+
+// The binding-resolution primitives. Rule modules resolve names through
+// trusted-names.ts; the modules below still call a primitive directly and
+// may only lose entries. A module that starts using one is a new private
+// resolver: extend trusted-names.ts instead.
+const RESOLVER_PRIMITIVES = [
+  "getScope",
+  "resolveImportedExpressionForEnforcement",
+  "resolveVariable",
+  "stableInitializer",
+] as const;
+const RESOLVER_OWNERS = new Set(["trusted-names.ts", "utils.ts"]);
+const PRIMITIVE_USERS = {
+  "bun-test-hygiene.ts": ["resolveImportedExpressionForEnforcement"],
+  "no-checkout-writes-in-tests.ts": ["getScope"],
+  "no-direct-test-state.ts": [
+    "resolveImportedExpressionForEnforcement",
+    "resolveVariable",
+  ],
+  "no-real-network-in-tests.ts": ["getScope"],
+  "no-unsafe-inner-html.ts": ["getScope"],
+  "no-unseeded-random-in-tests.ts": ["getScope"],
+  "no-wall-clock-bound.ts": ["resolveVariable", "stableInitializer"],
+  "no-wall-clock-in-tests.ts": ["getScope"],
+  "test-rule-utils.ts": ["getScope"],
+  "test-timing.ts": [
+    "resolveImportedExpressionForEnforcement",
+    "resolveVariable",
+  ],
+};
+
+// Identifier names a module mentions outside comments and strings.
+const mentionedNames = (file: string): Set<string> => {
+  const source = readFileSync(file, "utf8");
+  const { program } = parseSync(file, source);
+  const names = new Set<string>();
+  const visit = (value: unknown): void => {
+    if (Array.isArray(value)) {
+      for (const item of value) visit(item);
+      return;
+    }
+    if (typeof value !== "object" || value === null) return;
+    if (
+      "type" in value &&
+      (value.type === "Identifier" || value.type === "IdentifierName") &&
+      "name" in value &&
+      typeof value.name === "string"
+    ) {
+      names.add(value.name);
+    }
+    for (const child of Object.values(value)) visit(child);
+  };
+  visit(program);
+  return names;
+};
+
+test("only the listed modules use a binding-resolution primitive", () => {
+  const sourceDir = import.meta.dir;
+  const users: Record<string, string[]> = {};
+  for (const name of readdirSync(sourceDir).toSorted((left, right) =>
+    left.localeCompare(right),
+  )) {
+    if (
+      !name.endsWith(".ts") ||
+      name.endsWith(".test.ts") ||
+      RESOLVER_OWNERS.has(name)
+    )
+      continue;
+    const mentioned = mentionedNames(path.join(sourceDir, name));
+    const used = RESOLVER_PRIMITIVES.filter((primitive) =>
+      mentioned.has(primitive),
+    );
+    if (used.length > 0) users[name] = used;
+  }
+  expect(users).toEqual(PRIMITIVE_USERS);
 });
