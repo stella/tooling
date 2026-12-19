@@ -27,6 +27,18 @@ test("consumers without the type-aware engine do not enable inventory", () => {
   ).toBe(true);
 });
 
+test("Bun lint inventories literal scopes without an external engine", () => {
+  const scripts = {
+    lint: "bun lint --no-script --type-aware --type-check src",
+  };
+  expect(lintInventoryCommands({ scripts })).toEqual({
+    enabled: true,
+    workspaceTask: false,
+    errors: [],
+    commands: [{ runtime: "bun-lint", args: ["src"] }],
+  });
+});
+
 test("native package lint scripts retain scope and diagnostic flags without requesting type analysis", () => {
   expect(
     lintInventoryCommands(
@@ -89,7 +101,7 @@ test("validation-only workspace leaves do not claim a type-aware lint scope", ()
   const root = lintInventoryCommands(manifest(scripts));
   expect(root.enabled).toBe(true);
   expect(root.errors).toEqual([
-    "root lint scripts contain no supported oxlint invocation",
+    "root lint scripts contain no supported lint invocation",
   ]);
 });
 

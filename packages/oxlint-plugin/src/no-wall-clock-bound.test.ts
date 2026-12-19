@@ -12,12 +12,7 @@ const FIXTURES = "packages/oxlint-plugin/fixtures";
 
 const oxlint = (cwd: string, args: string[]) => {
   const result = Bun.spawnSync({
-    cmd: [
-      process.execPath,
-      "--bun",
-      path.join(root, "node_modules/.bin/oxlint"),
-      ...args,
-    ],
+    cmd: [process.execPath, "lint", "--no-script", ...args],
     cwd,
     stderr: "pipe",
     stdout: "pipe",

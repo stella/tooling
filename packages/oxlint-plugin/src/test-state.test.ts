@@ -17,11 +17,10 @@ import plugin, {
 
 const root = path.resolve(import.meta.dir, "../../..");
 const FIXTURES = "packages/oxlint-plugin/fixtures/test-state";
-const oxlint = path.join(root, "node_modules/.bin/oxlint");
 
 const lintJson = (args: readonly string[], cwd: string) => {
   const result = Bun.spawnSync({
-    cmd: [process.execPath, "--bun", oxlint, "--format", "json", ...args],
+    cmd: [process.execPath, "lint", "--no-script", "--format", "json", ...args],
     cwd,
     stderr: "pipe",
     stdout: "pipe",

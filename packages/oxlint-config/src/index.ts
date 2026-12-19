@@ -1,15 +1,46 @@
-import { defineConfig, type OxlintConfig, type OxlintOverride } from "oxlint";
-
-type Rules = NonNullable<OxlintConfig["rules"]>;
-type JsPlugins = NonNullable<OxlintConfig["jsPlugins"]>;
-type Options = NonNullable<OxlintConfig["options"]>;
-type Plugins = NonNullable<OxlintConfig["plugins"]>;
+type Severity = "allow" | "off" | "warn" | "error" | "deny" | number;
+type Rules = Record<string, Severity | [Severity, ...unknown[]] | undefined>;
+type JsPlugins = (string | { name: string; specifier: string })[];
+type Plugins = (
+  | "eslint"
+  | "react"
+  | "unicorn"
+  | "typescript"
+  | "oxc"
+  | "import"
+  | "jsdoc"
+  | "jest"
+  | "vitest"
+  | "jsx-a11y"
+  | "nextjs"
+  | "react-perf"
+  | "promise"
+  | "node"
+  | "vue"
+)[];
+type Options = {
+  denyWarnings?: boolean;
+  maxWarnings?: number;
+  reportUnusedDisableDirectives?: Severity;
+  respectEslintDisableDirectives?: boolean;
+  typeAware?: boolean;
+  typeCheck?: boolean;
+};
+type LintOverride = {
+  files: string[];
+  excludeFiles?: string[];
+  env?: Record<string, boolean | undefined>;
+  globals?: Record<string, "readonly" | "writable" | "off" | undefined>;
+  plugins?: Plugins;
+  jsPlugins?: JsPlugins | null;
+  rules?: Rules;
+};
 
 export type LibraryOptions = {
   jsPlugins?: JsPlugins;
   ignorePatterns?: string[];
   options?: Options;
-  overrides?: OxlintOverride[];
+  overrides?: LintOverride[];
   plugins?: Plugins;
   rules?: Rules;
   react?: { files: [string, ...string[]] };
@@ -17,6 +48,24 @@ export type LibraryOptions = {
 
 export const stellaLowercasePluginSpecifier = "@stll/oxlint-config/plugin";
 export const noRawColorsPluginSpecifier = "@stll/oxlint-config/no-raw-colors";
+
+export const bunRules = {
+  "bun/fast-check-no-unseeded-random": "error",
+  "bun/no-cast-to-brand": "error",
+  "bun/no-negative-repeat-count": "error",
+  "bun/no-unhandled-emitter-errors": "error",
+} satisfies Rules;
+
+export const bunTestRules = {
+  "bun:test/no-done-callback": "error",
+  "bun:test/no-focused-tests": "error",
+  "bun:test/no-identical-title": "error",
+  "bun:test/no-interpolation-in-snapshots": "error",
+  "bun:test/no-unneeded-async-expect-function": "error",
+  "bun:test/valid-describe-callback": "error",
+  "bun:test/valid-expect": "error",
+  "bun:test/valid-expect-in-promise": "error",
+} satisfies Rules;
 
 export const libraryIgnorePatterns = ["node_modules/", "dist/", "coverage/"];
 
@@ -284,7 +333,7 @@ export const libraryOverrides = [
     files: ["**/*.cjs"],
     rules: { "typescript/no-require-imports": "off" },
   },
-] satisfies OxlintOverride[];
+] satisfies LintOverride[];
 
 // Scoped relaxations of `unsafeAnyRules`. They stay separate from
 // `libraryOverrides` so a config that takes these rules from another preset
@@ -308,9 +357,11 @@ export const unsafeAnyOverrides = [
       Object.keys(unsafeAnyRules).map((rule) => [rule, "off" as const]),
     ),
   },
-] satisfies OxlintOverride[];
+] satisfies LintOverride[];
 
-export const library = (options: LibraryOptions = {}): OxlintConfig => {
+export type LintConfig = Required<Omit<LibraryOptions, "react">>;
+
+export const library = (options: LibraryOptions = {}): LintConfig => {
   const plugins = new Set([...libraryPlugins, ...(options.plugins ?? [])]);
   const presetOverrides = [
     ...libraryOverrides,
@@ -322,10 +373,10 @@ export const library = (options: LibraryOptions = {}): OxlintConfig => {
             files: options.react.files,
             plugins: [...plugins, "react"],
             rules: reactRules,
-          } satisfies OxlintOverride,
+          } satisfies LintOverride,
         ]),
   ];
-  return defineConfig({
+  return {
     options: {
       denyWarnings: true,
       reportUnusedDisableDirectives: "error",
@@ -355,7 +406,7 @@ export const library = (options: LibraryOptions = {}): OxlintConfig => {
       ),
       ...(options.overrides ?? []),
     ],
-  });
+  };
 };
 
 export default library();

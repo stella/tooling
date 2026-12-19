@@ -3,8 +3,7 @@
     "node": "^20.19.0 || >=22.12.0"
   },
   "peerDependencies": {
-    "@oxlint/plugins": ">=1.93.0 <2",
-    "oxlint": ">=1.93.0 <2"
+    "@oxlint/plugins": ">=1.93.0 <2"
   },
   "target": {
     "type": "javascript",
@@ -25,6 +24,7 @@
         "default": "./dist/index.mjs"
       },
       "./no-any-casts": {
+        "bun": "./dist/no-any-casts.mjs",
         "import": {
           "types": "./dist/no-any-casts.d.mts",
           "default": "./dist/no-any-casts.mjs"
@@ -36,6 +36,7 @@
         "default": "./dist/no-any-casts.mjs"
       },
       "./no-dangerous-type-assertions": {
+        "bun": "./dist/no-dangerous-type-assertions.mjs",
         "import": {
           "types": "./dist/no-dangerous-type-assertions.d.mts",
           "default": "./dist/no-dangerous-type-assertions.mjs"
@@ -47,6 +48,7 @@
         "default": "./dist/no-dangerous-type-assertions.mjs"
       },
       "./no-partial-record-satisfies": {
+        "bun": "./dist/no-partial-record-satisfies.mjs",
         "import": {
           "types": "./dist/no-partial-record-satisfies.d.mts",
           "default": "./dist/no-partial-record-satisfies.mjs"
@@ -58,6 +60,7 @@
         "default": "./dist/no-partial-record-satisfies.mjs"
       },
       "./no-unsafe-inner-html": {
+        "bun": "./dist/no-unsafe-inner-html.mjs",
         "import": {
           "types": "./dist/no-unsafe-inner-html.d.mts",
           "default": "./dist/no-unsafe-inner-html.mjs"
@@ -69,6 +72,7 @@
         "default": "./dist/no-unsafe-inner-html.mjs"
       },
       "./no-raw-route-query-client": {
+        "bun": "./dist/no-raw-route-query-client.mjs",
         "import": {
           "types": "./dist/no-raw-route-query-client.d.mts",
           "default": "./dist/no-raw-route-query-client.mjs"
@@ -80,6 +84,7 @@
         "default": "./dist/no-raw-route-query-client.mjs"
       },
       "./require-loader-prefetch": {
+        "bun": "./dist/require-loader-prefetch.mjs",
         "import": {
           "types": "./dist/require-loader-prefetch.d.mts",
           "default": "./dist/require-loader-prefetch.mjs"
@@ -91,6 +96,7 @@
         "default": "./dist/require-loader-prefetch.mjs"
       },
       "./bun-test-hygiene": {
+        "bun": "./dist/bun-test-hygiene.mjs",
         "import": {
           "types": "./dist/bun-test-hygiene.d.mts",
           "default": "./dist/bun-test-hygiene.mjs"
@@ -102,6 +108,7 @@
         "default": "./dist/bun-test-hygiene.mjs"
       },
       "./no-wall-clock-in-tests": {
+        "bun": "./dist/no-wall-clock-in-tests.mjs",
         "import": {
           "types": "./dist/no-wall-clock-in-tests.d.mts",
           "default": "./dist/no-wall-clock-in-tests.mjs"
@@ -113,6 +120,7 @@
         "default": "./dist/no-wall-clock-in-tests.mjs"
       },
       "./test-timing": {
+        "bun": "./dist/test-timing.mjs",
         "import": {
           "types": "./dist/test-timing.d.mts",
           "default": "./dist/test-timing.mjs"
@@ -124,6 +132,7 @@
         "default": "./dist/test-timing.mjs"
       },
       "./no-unseeded-random-in-tests": {
+        "bun": "./dist/no-unseeded-random-in-tests.mjs",
         "import": {
           "types": "./dist/no-unseeded-random-in-tests.d.mts",
           "default": "./dist/no-unseeded-random-in-tests.mjs"
@@ -135,6 +144,7 @@
         "default": "./dist/no-unseeded-random-in-tests.mjs"
       },
       "./no-real-network-in-tests": {
+        "bun": "./dist/no-real-network-in-tests.mjs",
         "import": {
           "types": "./dist/no-real-network-in-tests.d.mts",
           "default": "./dist/no-real-network-in-tests.mjs"
@@ -146,6 +156,7 @@
         "default": "./dist/no-real-network-in-tests.mjs"
       },
       "./no-checkout-writes-in-tests": {
+        "bun": "./dist/no-checkout-writes-in-tests.mjs",
         "import": {
           "types": "./dist/no-checkout-writes-in-tests.d.mts",
           "default": "./dist/no-checkout-writes-in-tests.mjs"
@@ -157,6 +168,7 @@
         "default": "./dist/no-checkout-writes-in-tests.mjs"
       },
       "./no-wall-clock-bound": {
+        "bun": "./dist/no-wall-clock-bound.mjs",
         "import": {
           "types": "./dist/no-wall-clock-bound.d.mts",
           "default": "./dist/no-wall-clock-bound.mjs"
@@ -168,6 +180,7 @@
         "default": "./dist/no-wall-clock-bound.mjs"
       },
       "./no-object-shape-mutation": {
+        "bun": "./dist/no-object-shape-mutation.mjs",
         "import": {
           "types": "./dist/no-object-shape-mutation.d.mts",
           "default": "./dist/no-object-shape-mutation.mjs"
@@ -179,6 +192,7 @@
         "default": "./dist/no-object-shape-mutation.mjs"
       },
       "./no-vacuous-throw-assertion": {
+        "bun": "./dist/no-vacuous-throw-assertion.mjs",
         "import": {
           "types": "./dist/no-vacuous-throw-assertion.d.mts",
           "default": "./dist/no-vacuous-throw-assertion.mjs"
@@ -190,6 +204,7 @@
         "default": "./dist/no-vacuous-throw-assertion.mjs"
       },
       "./no-direct-test-state": {
+        "bun": "./dist/no-direct-test-state.mjs",
         "import": {
           "types": "./dist/no-direct-test-state.d.mts",
           "default": "./dist/no-direct-test-state.mjs"
@@ -201,6 +216,7 @@
         "default": "./dist/no-direct-test-state.mjs"
       },
       "./no-dropped-fake-timers": {
+        "bun": "./dist/no-dropped-fake-timers.mjs",
         "import": {
           "types": "./dist/no-dropped-fake-timers.d.mts",
           "default": "./dist/no-dropped-fake-timers.mjs"

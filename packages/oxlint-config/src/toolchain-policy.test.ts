@@ -18,7 +18,7 @@ describe("shared toolchain policy", () => {
   test("keeps every Bun pin equal to the shared policy", async () => {
     const rootPackage = await readJson("package.json");
     const toolchain = await readJson("packages/oxlint-config/toolchain.json");
-    expect(toolchain).toEqual(expect.objectContaining({ bun: "1.4.4" }));
+    expect(toolchain).toEqual(expect.objectContaining({ bun: "1.5.0" }));
     expect(rootPackage).toEqual(
       expect.objectContaining({
         packageManager: `bun@${toolchainPolicy.bun}`,
@@ -73,8 +73,6 @@ describe("shared toolchain policy", () => {
     expect(oxlintPackage).toEqual(
       expect.objectContaining({
         peerDependencies: {
-          oxlint: `>=${toolchainPolicy.oxlint} <2`,
-          "oxlint-tsgolint": `>=${toolchainPolicy["oxlint-tsgolint"]} <8`,
           vite: supportedViteVersions.join(" || "),
         },
         peerDependenciesMeta: {
@@ -84,37 +82,17 @@ describe("shared toolchain policy", () => {
     );
   });
 
-  test("published Oxlint peers accept exactly the policy's Oxlint versions", async () => {
-    // A floor below the policy lets a consumer install a combination the
-    // shared config and plugin were never tested against; a floor above it
-    // rejects the policy's own pin.
-    const peerRange = (version: string): string =>
-      `>=${version} <${Number(version.split(".")[0]) + 1}`;
-    const oxlintPeer = peerRange(toolchainPolicy.oxlint);
-    const pluginsPeer = peerRange(toolchainPolicy["@oxlint/plugins"]);
-    for (const manifest of [
-      "packages/oxlint-plugin/package.json",
-      "packages/oxlint-plugin/publish-contract.json",
-    ])
-      expect({ manifest, json: await readJson(manifest) }).toEqual({
-        manifest,
-        json: expect.objectContaining({
-          peerDependencies: {
-            "@oxlint/plugins": pluginsPeer,
-            oxlint: oxlintPeer,
-          },
-        }),
-      });
-    for (const manifest of [
-      "packages/oxlint-config/package.json",
-      "packages/oxlint-config/publish-contract.json",
-    ])
-      expect({ manifest, json: await readJson(manifest) }).toEqual({
-        manifest,
-        json: expect.objectContaining({
-          peerDependencies: expect.objectContaining({ oxlint: oxlintPeer }),
-        }),
-      });
+  test("native lint consumers need neither external lint engine", async () => {
+    for (const pkg of ["oxlint-config", "oxlint-plugin"]) {
+      for (const file of ["package.json", "publish-contract.json"]) {
+        const manifest = await readJson(`packages/${pkg}/${file}`);
+        for (const section of ["dependencies", "peerDependencies"]) {
+          for (const engine of ["oxlint", "oxlint-tsgolint"]) {
+            expect(manifest).not.toHaveProperty([section, engine]);
+          }
+        }
+      }
+    }
   });
 
   test("no repository manifest installs or peers on TypeScript", async () => {

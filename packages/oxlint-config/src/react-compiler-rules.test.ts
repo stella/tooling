@@ -4,7 +4,6 @@ import { describe, expect, test } from "bun:test";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 
 import {
   library,
@@ -59,14 +58,17 @@ test("React diagnostics stay inside consumer-selected files", async () => {
       delete rules["stella-lowercase/stella-lowercase"];
       delete rules["no-raw-colors/no-raw-colors"];
       config.rules = rules;
-      await writeFile(join(directory, "oxlint.json"), JSON.stringify(config));
-      const process = Bun.spawn(
+      await writeFile(
+        join(directory, ".oxlintrc.json"),
+        JSON.stringify(config),
+      );
+      const lintProcess = Bun.spawn(
         [
-          fileURLToPath(
-            new URL("./bin/oxlint", import.meta.resolve("oxlint/package.json")),
-          ),
+          process.execPath,
+          "lint",
+          "--no-script",
           "-c",
-          "oxlint.json",
+          ".oxlintrc.json",
           "--format",
           "json",
           ".",
@@ -74,9 +76,9 @@ test("React diagnostics stay inside consumer-selected files", async () => {
         { cwd: directory, stdout: "pipe", stderr: "pipe" },
       );
       const [stdout, stderr, exitCode] = await Promise.all([
-        new Response(process.stdout).text(),
-        new Response(process.stderr).text(),
-        process.exited,
+        new Response(lintProcess.stdout).text(),
+        new Response(lintProcess.stderr).text(),
+        lintProcess.exited,
       ]);
       expect(stderr).toBe("");
       const result: unknown = JSON.parse(stdout);
@@ -86,7 +88,7 @@ test("React diagnostics stay inside consumer-selected files", async () => {
         !("diagnostics" in result) ||
         !Array.isArray(result.diagnostics)
       ) {
-        throw new Error(`Unexpected oxlint output: ${stdout}`);
+        throw new Error(`Unexpected Bun lint output: ${stdout}`);
       }
       const diagnostics: unknown[] = result.diagnostics;
       expect(exitCode).toBe(diagnostics.length === 0 ? 0 : 1);
@@ -223,11 +225,11 @@ test("React scoping retains consumer plugins and permits later rule overrides", 
   });
   expect(config.plugins).toContain("jsx-a11y");
   expect(config.plugins).not.toContain("react");
-  expect(config.overrides?.at(-2)?.plugins).toEqual([
-    ...(config.plugins ?? []),
+  expect(config.overrides.at(-2)?.plugins).toEqual([
+    ...config.plugins,
     "react",
   ]);
-  expect(config.overrides?.at(-1)?.rules).toEqual({ "react/hooks": "warn" });
+  expect(config.overrides.at(-1)?.rules).toEqual({ "react/hooks": "warn" });
 }, 15_000);
 
 test("consumer rules win over every preset override", () => {
@@ -240,8 +242,8 @@ test("consumer rules win over every preset override", () => {
     library({ rules }),
     library({ rules, react: { files: ["react/**"] } }),
   ]) {
-    expect(config.overrides?.length).toBeGreaterThan(0);
-    for (const override of config.overrides ?? []) {
+    expect(config.overrides.length).toBeGreaterThan(0);
+    for (const override of config.overrides) {
       expect(override.rules).toEqual(expect.objectContaining(rules));
     }
   }
@@ -258,7 +260,7 @@ test("consumer plugin lists remain authoritative when overriding scoped rules", 
       },
     ],
   });
-  expect(config.overrides?.at(-1)?.plugins).toEqual(["eslint"]);
+  expect(config.overrides.at(-1)?.plugins).toEqual(["eslint"]);
 }, 15_000);
 
 test("broad disabling overrides never activate React outside the selected files", () => {
@@ -279,9 +281,9 @@ test("broad disabling overrides never activate React outside the selected files"
     });
     expect(config.plugins).not.toContain("react");
     expect(
-      Object.keys(config.rules ?? {}).some((name) => name.startsWith("react/")),
+      Object.keys(config.rules).some((name) => name.startsWith("react/")),
     ).toBe(false);
-    expect(config.overrides?.at(-1)?.plugins).toBeUndefined();
-    expect(config.overrides?.at(-1)?.rules).toEqual({ "react/hooks": setting });
+    expect(config.overrides.at(-1)?.plugins).toBeUndefined();
+    expect(config.overrides.at(-1)?.rules).toEqual({ "react/hooks": setting });
   }
 }, 15_000);

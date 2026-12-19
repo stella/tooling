@@ -1,7 +1,7 @@
 {
   "name": "@stll/oxlint-config",
   "version": "5.1.0",
-  "description": "Shared general oxlint configuration for stella packages.",
+  "description": "Shared Bun lint configuration for stella packages.",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
@@ -42,6 +42,7 @@
       "default": "./dist/index.mjs"
     },
     "./plugin": {
+      "bun": "./dist/plugin.mjs",
       "import": {
         "types": "./dist/plugin.d.mts",
         "default": "./dist/plugin.mjs"
@@ -53,6 +54,7 @@
       "default": "./dist/plugin.mjs"
     },
     "./no-raw-colors": {
+      "bun": "./dist/no-raw-colors.mjs",
       "import": {
         "types": "./dist/no-raw-colors.d.mts",
         "default": "./dist/no-raw-colors.mjs"
@@ -135,12 +137,9 @@
     "@stll/typescript-config": "workspace:*",
     "@types/picomatch": "4.0.3",
     "@types/semver": "7.8.0",
-    "oxlint": "1.93.0",
     "vite": "8.4.1"
   },
   "peerDependencies": {
-    "oxlint": ">=1.93.0 <2",
-    "oxlint-tsgolint": ">=7.0.2006 <8",
     "vite": "8.3.5 || 8.3.7 || 8.4.1"
   },
   "peerDependenciesMeta": {

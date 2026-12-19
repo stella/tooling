@@ -5,7 +5,7 @@
 process.env["A"] = "x";
 // oxlint-disable-next-line no-direct-test-state/no-direct-test-state
 delete process.env.A;
-// oxlint-disable-next-line no-direct-test-state/no-direct-test-state, typescript/no-unnecessary-condition -- the deleted key is the case under test
+// oxlint-disable-next-line no-direct-test-state/no-direct-test-state
 process.env.A ??= "x";
 // oxlint-disable-next-line no-direct-test-state/no-direct-test-state
 process.env.A++;

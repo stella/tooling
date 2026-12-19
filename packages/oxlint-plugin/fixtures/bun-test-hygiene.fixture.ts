@@ -344,23 +344,23 @@ declare const playwrightExpect: (value: unknown) => {
 };
 
 // oxlint-disable-next-line bun-test-hygiene/no-promise-matchers
-expect(pending).rejects.toThrow("boom");
+await expect(pending).rejects.toThrow("boom");
 // oxlint-disable-next-line bun-test-hygiene/no-promise-matchers
-expect(pending).resolves.toBe(1);
+await expect(pending).resolves.toBe(1);
 // aliased import
 // oxlint-disable-next-line bun-test-hygiene/no-promise-matchers
-assertThat(pending).resolves.toBe(1);
+await assertThat(pending).resolves.toBe(1);
 // namespace member
 // oxlint-disable-next-line bun-test-hygiene/no-promise-matchers
-bt.expect(pending).rejects.toBeInstanceOf(Error);
+await bt.expect(pending).rejects.toBeInstanceOf(Error);
 // computed member
 // oxlint-disable-next-line bun-test-hygiene/no-promise-matchers, typescript/dot-notation -- the computed form is the case under test
-expect(pending)["rejects"].toBeInstanceOf(Error);
+await expect(pending)["rejects"].toBeInstanceOf(Error);
 // a negation before the promise matcher
 // oxlint-disable-next-line bun-test-hygiene/no-promise-matchers
-expect(pending).not.rejects.toThrow("boom");
+await expect(pending).not.rejects.toThrow("boom");
 // oxlint-disable-next-line bun-test-hygiene/no-promise-matchers
-expect(pending).not.resolves.toBe(2);
+await expect(pending).not.resolves.toBe(2);
 // an awaited value
 // expect-clean: bun-test-hygiene/no-promise-matchers
 const _awaited = async () => expect(await pending).toBe(1);

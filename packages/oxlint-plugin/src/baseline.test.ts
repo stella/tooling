@@ -102,8 +102,7 @@ describe("readBaselineSetting", () => {
   });
 });
 
-describe("settings.stll.baseline under oxlint", () => {
-  const repositoryRoot = path.resolve(import.meta.dir, "../../..");
+describe("settings.stll.baseline under Bun lint", () => {
   const header = 'import { test } from "bun:test";\n';
   const focused = (count: number) =>
     header + 'test.only("case", () => {});\n'.repeat(count);
@@ -139,8 +138,8 @@ describe("settings.stll.baseline under oxlint", () => {
         const result = spawnSync(
           process.execPath,
           [
-            "--bun",
-            path.join(repositoryRoot, "node_modules/.bin/oxlint"),
+            "lint",
+            "--no-script",
             "-c",
             ".oxlintrc.json",
             "--format",
@@ -284,8 +283,8 @@ describe("settings.stll.baseline under oxlint", () => {
       const result = spawnSync(
         process.execPath,
         [
-          "--bun",
-          path.join(repositoryRoot, "node_modules/.bin/oxlint"),
+          "lint",
+          "--no-script",
           "--format",
           "json",
           "a.test.ts",
