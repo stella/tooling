@@ -124,19 +124,19 @@
     "@changesets/config": "4.1.0",
     "@changesets/read": "1.1.0",
     "@manypkg/get-packages": "3.1.0",
-    "acorn": "8.19.0",
-    "oxc-parser": "0.161.0",
+    "acorn": "8.19.2",
+    "oxc-parser": "0.162.0",
     "picomatch": "4.0.7",
     "semver": "7.8.6",
     "smol-toml": "1.9.1",
-    "tsx": "4.23.15",
+    "tsx": "4.23.16",
     "yaml": "2.9.1"
   },
   "devDependencies": {
     "@stll/typescript-config": "workspace:*",
     "@types/picomatch": "4.0.3",
     "@types/semver": "7.8.0",
-    "vite": "8.4.1"
+    "vite": "8.4.2"
   },
   "peerDependencies": {
     "vite": "8.3.5 || 8.3.7 || 8.4.1"
