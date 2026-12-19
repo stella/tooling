@@ -62,7 +62,7 @@ test("React diagnostics stay inside consumer-selected files", async () => {
         join(directory, ".oxlintrc.json"),
         JSON.stringify(config),
       );
-      const lint = Bun.spawn(
+      const lintProcess = Bun.spawn(
         [
           process.execPath,
           "lint",
@@ -76,9 +76,9 @@ test("React diagnostics stay inside consumer-selected files", async () => {
         { cwd: directory, stdout: "pipe", stderr: "pipe" },
       );
       const [stdout, stderr, exitCode] = await Promise.all([
-        new Response(lint.stdout).text(),
-        new Response(lint.stderr).text(),
-        lint.exited,
+        new Response(lintProcess.stdout).text(),
+        new Response(lintProcess.stderr).text(),
+        lintProcess.exited,
       ]);
       expect(stderr).toBe("");
       const result: unknown = JSON.parse(stdout);
@@ -225,11 +225,11 @@ test("React scoping retains consumer plugins and permits later rule overrides", 
   });
   expect(config.plugins).toContain("jsx-a11y");
   expect(config.plugins).not.toContain("react");
-  expect(config.overrides?.at(-2)?.plugins).toEqual([
-    ...(config.plugins ?? []),
+  expect(config.overrides.at(-2)?.plugins).toEqual([
+    ...config.plugins,
     "react",
   ]);
-  expect(config.overrides?.at(-1)?.rules).toEqual({ "react/hooks": "warn" });
+  expect(config.overrides.at(-1)?.rules).toEqual({ "react/hooks": "warn" });
 }, 15_000);
 
 test("consumer rules win over every preset override", () => {
@@ -242,8 +242,8 @@ test("consumer rules win over every preset override", () => {
     library({ rules }),
     library({ rules, react: { files: ["react/**"] } }),
   ]) {
-    expect(config.overrides?.length).toBeGreaterThan(0);
-    for (const override of config.overrides ?? []) {
+    expect(config.overrides.length).toBeGreaterThan(0);
+    for (const override of config.overrides) {
       expect(override.rules).toEqual(expect.objectContaining(rules));
     }
   }
@@ -260,7 +260,7 @@ test("consumer plugin lists remain authoritative when overriding scoped rules", 
       },
     ],
   });
-  expect(config.overrides?.at(-1)?.plugins).toEqual(["eslint"]);
+  expect(config.overrides.at(-1)?.plugins).toEqual(["eslint"]);
 }, 15_000);
 
 test("broad disabling overrides never activate React outside the selected files", () => {
@@ -281,9 +281,9 @@ test("broad disabling overrides never activate React outside the selected files"
     });
     expect(config.plugins).not.toContain("react");
     expect(
-      Object.keys(config.rules ?? {}).some((name) => name.startsWith("react/")),
+      Object.keys(config.rules).some((name) => name.startsWith("react/")),
     ).toBe(false);
-    expect(config.overrides?.at(-1)?.plugins).toBeUndefined();
-    expect(config.overrides?.at(-1)?.rules).toEqual({ "react/hooks": setting });
+    expect(config.overrides.at(-1)?.plugins).toBeUndefined();
+    expect(config.overrides.at(-1)?.rules).toEqual({ "react/hooks": setting });
   }
 }, 15_000);
