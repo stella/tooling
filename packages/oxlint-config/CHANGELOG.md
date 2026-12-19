@@ -1,5 +1,39 @@
 # @stll/oxlint-config
 
+## 6.0.0
+
+### Major Changes
+
+- [#317](https://github.com/stella/tooling/pull/317) [`4d31faa`](https://github.com/stella/tooling/commit/4d31faa46575ee0755230615ec7d19a5737f8494) Thanks [@jan-kubica](https://github.com/jan-kubica)! - Use the exported `LintConfig` for portable preset declarations. The preset owns its configuration types and accepts plugin rule options, which Bun validates at lint time. The workspace no longer installs oxlint or oxlint-tsgolint.
+
+- [#329](https://github.com/stella/tooling/pull/329) [`f7b9557`](https://github.com/stella/tooling/commit/f7b9557af34ef292c6338f1695e50d112d4abf5b) Thanks [@jan-kubica](https://github.com/jan-kubica)! - Require Bun 1.5 for Rust policy generation and drift checks. Regenerate existing policy files once to adopt Bun TOML formatting.
+
+### Minor Changes
+
+- [#307](https://github.com/stella/tooling/pull/307) [`af4cf7e`](https://github.com/stella/tooling/commit/af4cf7ed8433032669b6ec5b0edd109a4ce63893) Thanks [@jan-kubica](https://github.com/jan-kubica)! - Install Bun by default in cloud setup. A tracked root `.node-version` opts into Node, npm and npx. Regenerate setup after updating.
+
+- [#316](https://github.com/stella/tooling/pull/316) [`ebab094`](https://github.com/stella/tooling/commit/ebab0943a803abd7826619473e191d8b168debf1) Thanks [@jan-kubica](https://github.com/jan-kubica)! - Run the shared lint presets with Bun without installing an external lint engine.
+
+  Use `bunRules` for branded casts, repeat counts, event errors and reproducible properties. Add `bunTestRules` to test overrides for test discovery and assertion checks. The baseline CLI now runs Bun lint.
+
+- [#321](https://github.com/stella/tooling/pull/321) [`8e62211`](https://github.com/stella/tooling/commit/8e62211925362a99a0cb430b1211137f8792dded) Thanks [@jan-kubica](https://github.com/jan-kubica)! - Recognize the fixed Bun ESM library build command in publish contracts. Build the test kit's entry points and watchdog worker with Bun and preserve their declaration paths.
+
+- [#315](https://github.com/stella/tooling/pull/315) [`f122b95`](https://github.com/stella/tooling/commit/f122b959ac20d7666325e4ce7976ed4b6e236906) Thanks [@jan-kubica](https://github.com/jan-kubica)! - Use Bun 1.5 for the shared toolchain and discover native Bun lint scopes with --list-files.
+
+- [#330](https://github.com/stella/tooling/pull/330) [`a0b2332`](https://github.com/stella/tooling/commit/a0b23324941650f523dcba72738493975dd6062a) Thanks [@jan-kubica](https://github.com/jan-kubica)! - Normalize pre-existing policy entries on the first write and support appending project-specific restrictions to shared arrays.
+
+- [#305](https://github.com/stella/tooling/pull/305) [`5603f99`](https://github.com/stella/tooling/commit/5603f99b9f153e7ea73fb5ef67fcb0da17657d0b) Thanks [@jan-kubica](https://github.com/jan-kubica)! - Derive the default cloud Node release from the shared archive checksums. Run `stll-cloud-setup` after upgrading to refresh the repository selector and remove redundant Node pins.
+
+- [#331](https://github.com/stella/tooling/pull/331) [`847aa16`](https://github.com/stella/tooling/commit/847aa16e4eb1275cf6b0d1001bfe3f156abcfb3f) Thanks [@jan-kubica](https://github.com/jan-kubica)! - Use unwinding for native workspace release builds and generate the paired nextest and Cargo doctest aliases when nextest is selected.
+
+### Patch Changes
+
+- [#327](https://github.com/stella/tooling/pull/327) [`7ad8b99`](https://github.com/stella/tooling/commit/7ad8b9914512a3795514ecbff16788c5cf53b8fe) Thanks [@jan-kubica](https://github.com/jan-kubica)! - Emit ESM, CommonJS, paired declarations, and source maps with Bun. Keep the existing package exports and Node engine floor. Record the emitted JavaScript target as ESNext.
+
+- [#328](https://github.com/stella/tooling/pull/328) [`5168bc6`](https://github.com/stella/tooling/commit/5168bc64607a133a766af87e29edbb3e5d4c0999) Thanks [@jan-kubica](https://github.com/jan-kubica)! - Use Bun 1.5 to discover lint project roots and remove the tsrs runtime dependency.
+
+- [#332](https://github.com/stella/tooling/pull/332) [`5fae60e`](https://github.com/stella/tooling/commit/5fae60ef7134b8d8c56d45e6e77d17c121adb7d5) Thanks [@jan-kubica](https://github.com/jan-kubica)! - Refresh parser and test dependencies and validate Vite 8.4.2, Vite 8.4.3 and tsdown 0.23.10 consumer configurations.
+
 ## 5.1.0
 
 ### Minor Changes

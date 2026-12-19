@@ -1,6 +1,6 @@
 {
   "name": "@stll/oxlint-config",
-  "version": "5.1.0",
+  "version": "6.0.0",
   "description": "Shared Bun lint configuration for stella packages.",
   "license": "Apache-2.0",
   "repository": {

@@ -1,5 +1,25 @@
 # @stll/test-kit
 
+## 0.8.0
+
+### Minor Changes
+
+- [#308](https://github.com/stella/tooling/pull/308) [`2343353`](https://github.com/stella/tooling/commit/2343353fa1fe7ec85433854551886b682732789b) Thanks [@jan-kubica](https://github.com/jan-kubica)! - Add `@stll/test-kit/budget`, a work budget in CPU time with a wall-clock hang ceiling, and the `@stll/test-kit/watchdog` preload, which kills a test process whose event loop stops turning and names the last test file.
+
+- [#311](https://github.com/stella/tooling/pull/311) [`3969d1b`](https://github.com/stella/tooling/commit/3969d1b51bcd641a8d48702305b5753c94ee7005) Thanks [@jan-kubica](https://github.com/jan-kubica)! - Add `@stll/test-kit/dom`: `unregisterDomEnvironment()` removes the happy-dom globals only after React's scheduler has run every queued task, and `drainReactScheduler()` runs that drain alone. `@happy-dom/global-registrator` and `react-dom` are optional peers needed only by this entry.
+
+- [#309](https://github.com/stella/tooling/pull/309) [`6d6f6e8`](https://github.com/stella/tooling/commit/6d6f6e8af1c6014bc557b35faebda20f05184bb7) Thanks [@jan-kubica](https://github.com/jan-kubica)! - Add `@stll/test-kit/test-state` (`createTestState`) and `@stll/test-kit/env-write-guard` (`guardEnvWrites`) for environment and configuration writes undone per scope; `useFakeTimers` and `restoreRealTimers` for Bun's fake timers; and the `@stll/test-kit/preload` and `@stll/test-kit/preload-report` entries, which load the watchdog, the network guard and a check that restores and reports `process.env` and fake-timer leaks after every test. Deprecate `createFakeTimers` and `withFakeTimers` in favor of `useFakeTimers` or an injected `Clock`.
+
+### Patch Changes
+
+- [#321](https://github.com/stella/tooling/pull/321) [`8e62211`](https://github.com/stella/tooling/commit/8e62211925362a99a0cb430b1211137f8792dded) Thanks [@jan-kubica](https://github.com/jan-kubica)! - Recognize the fixed Bun ESM library build command in publish contracts. Build the test kit's entry points and watchdog worker with Bun and preserve their declaration paths.
+
+- [#315](https://github.com/stella/tooling/pull/315) [`f122b95`](https://github.com/stella/tooling/commit/f122b959ac20d7666325e4ce7976ed4b6e236906) Thanks [@jan-kubica](https://github.com/jan-kubica)! - Use Bun 1.5 for the shared toolchain and discover native Bun lint scopes with --list-files.
+
+- [#332](https://github.com/stella/tooling/pull/332) [`5fae60e`](https://github.com/stella/tooling/commit/5fae60ef7134b8d8c56d45e6e77d17c121adb7d5) Thanks [@jan-kubica](https://github.com/jan-kubica)! - Refresh parser and test dependencies and validate Vite 8.4.2, Vite 8.4.3 and tsdown 0.23.10 consumer configurations.
+- Updated dependencies [[`7ad8b99`](https://github.com/stella/tooling/commit/7ad8b9914512a3795514ecbff16788c5cf53b8fe)]:
+  - @stll/time@0.5.2
+
 ## 0.7.0
 
 ### Minor Changes

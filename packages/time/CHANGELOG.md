@@ -1,5 +1,11 @@
 # @stll/time
 
+## 0.5.2
+
+### Patch Changes
+
+- [#327](https://github.com/stella/tooling/pull/327) [`7ad8b99`](https://github.com/stella/tooling/commit/7ad8b9914512a3795514ecbff16788c5cf53b8fe) Thanks [@jan-kubica](https://github.com/jan-kubica)! - Emit ESM, CommonJS, paired declarations, and source maps with Bun. Keep the existing package exports and Node engine floor. Record the emitted JavaScript target as ESNext.
+
 ## 0.5.1
 
 ### Patch Changes
