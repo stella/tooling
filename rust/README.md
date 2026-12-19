@@ -82,10 +82,17 @@ in the input with its reason, rather than editing generated values:
 }
 ```
 
-Exceptions replace existing policy leaves of the same value type. They cannot
+Exceptions replace existing policy leaves of the same value type. For arrays,
+`"mode": "append"` adds local entries after the shared values so future template
+additions are inherited. Exceptions cannot
 add policy paths. Rust 2024 remains the shared baseline. Custom filesystem
 wrappers, generated artifacts, and FFI lint exceptions belong in the consuming
 repository input or narrowly scoped source attributes.
+
+After setting up Bun, CI can use `stella/tooling/.github/actions/check-rust-policy@<sha>`.
+Pin a full tooling commit. To regenerate with the same revision, install its
+locked dependencies in a tooling checkout and run
+`bun <tooling>/packages/oxlint-config/src/rust-policy-cli.ts` from the consumer root.
 
 Install the stable source checker from an exact tooling commit:
 
