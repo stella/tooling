@@ -176,14 +176,24 @@ test("project discovery distinguishes explicit JS roots, disabled JS and invalid
     trackedFiles.add(source);
     trackedFiles.add("tsconfig.json");
     const inspect = (compilerOptions: Record<string, boolean>) => {
-      writeFileSync(path.join(root, "tsconfig.json"), JSON.stringify({ compilerOptions, files: [source] }));
-      return checkNodeProjects({ root, manifest: fixtureManifest, trackedFiles });
+      writeFileSync(
+        path.join(root, "tsconfig.json"),
+        JSON.stringify({ compilerOptions, files: [source] }),
+      );
+      return checkNodeProjects({
+        root,
+        manifest: fixtureManifest,
+        trackedFiles,
+      });
     };
-    expect(inspect({allowJs: true, noEmit: true})).toEqual([]);
-    expect(inspect({checkJs: true, noEmit: true})).toEqual([]);
-    expect(inspect({}).map(entry => entry.path)).toEqual([source]);
-    expect(inspect({unknownOption: true})).toContainEqual(
-      expect.objectContaining({path: "tsconfig.json", message: expect.stringContaining("TS5023")}),
+    expect(inspect({ allowJs: true, noEmit: true })).toEqual([]);
+    expect(inspect({ checkJs: true, noEmit: true })).toEqual([]);
+    expect(inspect({}).map((entry) => entry.path)).toEqual([source]);
+    expect(inspect({ unknownOption: true })).toContainEqual(
+      expect.objectContaining({
+        path: "tsconfig.json",
+        message: expect.stringContaining("TS5023"),
+      }),
     );
   });
 }, 15_000);

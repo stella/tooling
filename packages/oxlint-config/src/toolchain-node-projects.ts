@@ -3,8 +3,8 @@ import { lstatSync, readFileSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 
-import { parseJsonc } from "./jsonc";
 import { discoverConsumerManifests } from "./consumer-compat-config";
+import { parseJsonc } from "./jsonc";
 import {
   type LintInventoryCommand,
   lintInventoryCommands,
@@ -100,7 +100,9 @@ const readCommand = ({ root, args, runtime }: ReadCommandOptions) => {
 // Let Bun expand extends, files, glob patterns, excludes and JS eligibility.
 const projectReferences = (root: string, config: string) => {
   const filename = path.resolve(root, config);
-  const parsed = parseJsonc(readFileSync(filename, "utf8").replace(/^\uFEFF/u, ""));
+  const parsed = parseJsonc(
+    readFileSync(filename, "utf8").replace(/^\uFEFF/u, ""),
+  );
   if (!record(parsed)) throw new Error("expected a project configuration");
   const references = parsed["references"];
   if (references === undefined) return [];
@@ -114,24 +116,46 @@ const projectReferences = (root: string, config: string) => {
 
 // Empty projects and disabled JS contribute no roots. Build constraints on
 // references and ambient type resolution do not affect project membership.
-const nonMembershipDiagnostics = new Set(["18002", "18003", "6504", "6306", "6310", "2688"]);
+const nonMembershipDiagnostics = new Set([
+  "18002",
+  "18003",
+  "6504",
+  "6306",
+  "6310",
+  "2688",
+]);
 
 const projectRoots = (root: string, config: string) => {
   const result = spawnSync(
     "bun",
     [
-      "check", "--no-script", "--no-pretty", "--all", "--listFilesOnly",
-      "--noResolve", "--explainFiles", "--project=" + config,
+      "check",
+      "--no-script",
+      "--no-pretty",
+      "--all",
+      "--listFilesOnly",
+      "--noResolve",
+      "--explainFiles",
+      "--project=" + config,
     ],
-    {cwd: root, encoding:"utf8", timeout:30_000, maxBuffer:32 * 1024 * 1024},
+    {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 30_000,
+      maxBuffer: 32 * 1024 * 1024,
+    },
   );
   if (result.error !== undefined) throw result.error;
   if (result.status !== 0) {
     const output = result.stdout + result.stderr;
     const diagnostics = [...output.matchAll(/error (TS(\d+):[^\n]*)/gu)];
-    const fatal = diagnostics.find((match) => !nonMembershipDiagnostics.has(match[2] ?? ""));
+    const fatal = diagnostics.find(
+      (match) => !nonMembershipDiagnostics.has(match[2] ?? ""),
+    );
     if (fatal !== undefined || diagnostics.length === 0 || result.status !== 1)
-      throw new Error("configuration discovery failed: " + (fatal?.[1] ?? output.trim()));
+      throw new Error(
+        "configuration discovery failed: " + (fatal?.[1] ?? output.trim()),
+      );
   }
 
   // --noResolve keeps imports out of the list. Only include root reasons,
@@ -140,7 +164,13 @@ const projectRoots = (root: string, config: string) => {
   let file: string | undefined;
   for (const line of result.stdout.split(/\r?\n/u)) {
     if (!line.startsWith("   ")) file = line;
-    else if (file !== undefined && file !== "" && /^   (?:Matched by (?:default )?include pattern |Part of 'files' list in )/u.test(line))
+    else if (
+      file !== undefined &&
+      file !== "" &&
+      /^   (?:Matched by (?:default )?include pattern |Part of 'files' list in )/u.test(
+        line,
+      )
+    )
       files.add(file);
   }
   return files;
