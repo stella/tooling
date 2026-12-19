@@ -45,6 +45,8 @@ test("reports every test-state fixture case and nothing else", () => {
       FIXTURES,
       "packages/oxlint-plugin/fixtures/__tests__/no-dropped-fake-timers.fixture.ts",
       "packages/oxlint-plugin/fixtures/__tests__/no-dropped-fake-timers-globals.fixture.ts",
+      "packages/oxlint-plugin/fixtures/__tests__/no-internal-module-mock.fixture.ts",
+      "packages/oxlint-plugin/fixtures/__tests__/no-internal-module-mock-globals.fixture.ts",
     ],
     root,
   );

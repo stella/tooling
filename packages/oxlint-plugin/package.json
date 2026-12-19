@@ -232,6 +232,18 @@
         "default": "./dist/no-dropped-fake-timers.cjs"
       },
       "default": "./dist/no-dropped-fake-timers.mjs"
+    },
+    "./no-internal-module-mock": {
+      "bun": "./dist/no-internal-module-mock.mjs",
+      "import": {
+        "types": "./dist/no-internal-module-mock.d.mts",
+        "default": "./dist/no-internal-module-mock.mjs"
+      },
+      "require": {
+        "types": "./dist/no-internal-module-mock.d.cts",
+        "default": "./dist/no-internal-module-mock.cjs"
+      },
+      "default": "./dist/no-internal-module-mock.mjs"
     }
   },
   "publishConfig": {
