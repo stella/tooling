@@ -1,4 +1,5 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
+import { spawnSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 
 import { generateRustPolicy } from "./rust-policy";
@@ -26,6 +27,17 @@ const main = async () => {
     const path = args.at(++index);
     if (path === undefined || path.startsWith("--")) throw new Error(usage);
     config = path;
+  }
+  // Direct Node invocations of the published ESM and CommonJS bins must
+  // produce exactly the same bytes as the Bun shebang, including in --check.
+  if (process.versions["bun"] === undefined) {
+    const child = spawnSync("bun", process.argv.slice(1), {
+      stdio: "inherit",
+      timeout: 60_000,
+    });
+    if (child.error !== undefined) throw child.error;
+    process.exitCode = child.status ?? 1;
+    return;
   }
   const drift = await generateRustPolicy({
     root: process.cwd(),

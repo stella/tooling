@@ -649,6 +649,11 @@ Recommended scripts:
 }
 ```
 
+Rust policy generation and `--check` use Bun 1.5's TOML format. Install Bun 1.5
+on PATH even when invoking the CLI through Node. Regenerate once and review
+the formatting diff before enabling drift checks. Comments are discarded,
+whole-valued floats become integers, and unsafe integers fail before writes.
+
 Generate Rust policy from the published CLI. Commit `stll-rust-policy.json`:
 
 ```json
