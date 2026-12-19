@@ -2,9 +2,9 @@ import { spawnSync } from "node:child_process";
 import { lstatSync, readFileSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
 
 import { discoverConsumerManifests } from "./consumer-compat-config";
+import { parseJsonc } from "./jsonc";
 import {
   type LintInventoryCommand,
   lintInventoryCommands,
@@ -54,9 +54,6 @@ export const checkProjectOwnership = ({
 const record = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-const stringList = (value: unknown): value is string[] =>
-  Array.isArray(value) && value.every((entry) => typeof entry === "string");
-
 type ReadCommandOptions = {
   root: string;
   args: string[];
@@ -99,66 +96,47 @@ const readCommand = ({ root, args, runtime }: ReadCommandOptions) => {
   return result.stdout;
 };
 
-// tsrs resolves tsconfig files without a TypeScript install in the consumer;
-// its API is asynchronous, so a short-lived Node process runs it.
-const projectConfigScript = `
-const [moduleUrl, root, config] = process.argv.slice(1);
-const { API } = await import(moduleUrl);
-const api = new API({ cwd: root });
-try {
-  const parsed = await api.parseConfigFile(config);
-  // An empty files list (TS18002) or no inputs (TS18003) leaves a project
-  // without roots; only unreadable configuration fails discovery.
-  const errors = parsed.errors.filter((error) => error.code !== 18002 && error.code !== 18003);
-  if (errors.length > 0) {
-    process.stderr.write(errors.map((error) => "TS" + error.code + ": " + (error.text ?? error.messageText ?? "")).join("\\n"));
-    process.exitCode = 1;
-  } else
-    process.stdout.write(JSON.stringify({
-      files: parsed.fileNames,
-      references: (parsed.projectReferences ?? []).map((reference) => reference.path),
-      allowJs: parsed.options.allowJs === true,
-      checkJs: parsed.options.checkJs === true,
-    }));
-} finally {
-  await api.close();
-}
-`;
-
-type ProjectConfig = {
-  files: string[];
-  references: string[];
-  allowJs: boolean;
-  checkJs: boolean;
-};
-
-// The shared tooling depends on tsrs; a checker bundled outside the package
-// resolves it from the repository instead.
-const resolveProjectApi = (root: string) => {
-  for (const base of [import.meta.url, path.join(root, "package.json")])
-    try {
-      return pathToFileURL(createRequire(base).resolve("tsrs/async")).href;
-    } catch (error) {
-      const code = record(error) ? error["code"] : undefined;
-      if (code !== "MODULE_NOT_FOUND" && code !== "ERR_MODULE_NOT_FOUND")
-        throw error;
-    }
-  throw new Error(
-    "configuration discovery needs tsrs: reinstall @stll/oxlint-config, which depends on it",
+// Project references belong to the declaring config and are never inherited.
+// Let Bun expand extends, files, glob patterns, excludes and JS eligibility.
+const projectReferences = (root: string, config: string) => {
+  const filename = path.resolve(root, config);
+  const parsed = parseJsonc(
+    readFileSync(filename, "utf8").replace(/^\uFEFF/u, ""),
   );
+  if (!record(parsed)) throw new Error("expected a project configuration");
+  const references = parsed["references"];
+  if (references === undefined) return [];
+  if (!Array.isArray(references)) throw new Error("invalid project references");
+  return references.map((reference: unknown) => {
+    if (!record(reference) || typeof reference["path"] !== "string")
+      throw new Error("invalid project reference");
+    return path.resolve(path.dirname(filename), reference["path"]);
+  });
 };
 
-const readProjectConfig = (root: string, config: string): ProjectConfig => {
-  const api = resolveProjectApi(root);
+// Empty projects and disabled JS contribute no roots. Build constraints on
+// references and ambient type resolution do not affect project membership.
+const nonMembershipDiagnostics = new Set([
+  "18002",
+  "18003",
+  "6504",
+  "6306",
+  "6310",
+  "2688",
+]);
+
+const projectRoots = (root: string, config: string) => {
   const result = spawnSync(
-    "node",
+    "bun",
     [
-      "--input-type=module",
-      "-e",
-      projectConfigScript,
-      api,
-      root,
-      path.resolve(root, config),
+      "check",
+      "--no-script",
+      "--no-pretty",
+      "--all",
+      "--listFilesOnly",
+      "--noResolve",
+      "--explainFiles",
+      "--project=" + config,
     ],
     {
       cwd: root,
@@ -168,25 +146,34 @@ const readProjectConfig = (root: string, config: string): ProjectConfig => {
     },
   );
   if (result.error !== undefined) throw result.error;
-  if (result.status !== 0)
-    throw new Error(
-      `configuration discovery failed: ${(result.stderr + result.stdout).trim()}`,
+  if (result.status !== 0) {
+    const output = result.stdout + result.stderr;
+    const diagnostics = [...output.matchAll(/error (TS(\d+):[^\n]*)/gu)];
+    const fatal = diagnostics.find(
+      (match) => !nonMembershipDiagnostics.has(match[2] ?? ""),
     );
-  const parsed: unknown = JSON.parse(result.stdout);
-  if (
-    !record(parsed) ||
-    !stringList(parsed["files"]) ||
-    !stringList(parsed["references"]) ||
-    typeof parsed["allowJs"] !== "boolean" ||
-    typeof parsed["checkJs"] !== "boolean"
-  )
-    throw new Error("compiler configuration must list files and references");
-  return {
-    files: parsed["files"],
-    references: parsed["references"],
-    allowJs: parsed["allowJs"],
-    checkJs: parsed["checkJs"],
-  };
+    if (fatal !== undefined || diagnostics.length === 0 || result.status !== 1)
+      throw new Error(
+        "configuration discovery failed: " + (fatal?.[1] ?? output.trim()),
+      );
+  }
+
+  // --noResolve keeps imports out of the list. Only include root reasons,
+  // since libraries and ambient types can still appear in the program.
+  const files = new Set<string>();
+  let file: string | undefined;
+  for (const line of result.stdout.split(/\r?\n/u)) {
+    if (!line.startsWith("   ")) file = line;
+    else if (
+      file !== undefined &&
+      file !== "" &&
+      /^   (?:Matched by (?:default )?include pattern |Part of 'files' list in )/u.test(
+        line,
+      )
+    )
+      files.add(file);
+  }
+  return files;
 };
 
 const relativePath = (root: string, file: string) =>
@@ -464,8 +451,7 @@ export const checkNodeProjects = ({
       if (cached !== undefined) return cached;
       const result: Project = { files: new Set(), references: [] };
       try {
-        const project = readProjectConfig(root, config);
-        for (const reference of project.references) {
+        for (const reference of projectReferences(root, config)) {
           const target = relativePath(root, reference);
           const referencedConfig = target.endsWith(".json")
             ? target
@@ -476,18 +462,11 @@ export const checkNodeProjects = ({
             );
           result.references.push(referencedConfig);
         }
-        for (const file of project.files) {
-          if (
-            scriptSourceKind(file) === "javascript" &&
-            !project.allowJs &&
-            !project.checkJs
-          )
-            continue;
+        for (const file of projectRoots(root, config)) {
           result.files.add(relativePath(root, file));
         }
       } catch (error) {
         result.files.clear();
-        result.references.length = 0;
         addConfiguration(
           config,
           error instanceof Error ? error.message : String(error),
