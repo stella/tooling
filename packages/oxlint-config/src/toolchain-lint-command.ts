@@ -145,7 +145,7 @@ const inventoryArguments = (raw: readonly string[]) => {
     const word = raw.at(index);
     if (word === undefined) break;
     if (!literalWord(word))
-      return { error: "oxlint arguments must be literal shell words" };
+      return { error: "lint arguments must be literal shell words" };
     const value = decodeShellWord(word);
     if (!value.startsWith("-")) {
       args.push(value);
@@ -154,7 +154,7 @@ const inventoryArguments = (raw: readonly string[]) => {
     if (value === "--") {
       // The runner appends its debug flag, so a terminator would hide it as a path.
       return {
-        error: "oxlint argument terminators are unsupported for inventory",
+        error: "lint argument terminators are unsupported for inventory",
       };
     }
     if (value === "--type-aware" || value === "--type-check") continue;
@@ -162,17 +162,17 @@ const inventoryArguments = (raw: readonly string[]) => {
     const flag = equals < 0 ? value : value.slice(0, equals);
     if (booleanFlags.has(flag)) {
       if (equals >= 0)
-        return { error: `unexpected value for oxlint flag ${flag}` };
+        return { error: `unexpected value for lint flag ${flag}` };
       args.push(value);
       continue;
     }
     if (!valueFlags.has(flag))
-      return { error: `unsupported oxlint flag ${flag}` };
+      return { error: `unsupported lint flag ${flag}` };
     let argument: string;
     if (equals >= 0) {
       argument = value.slice(equals + 1);
       if (argument === "")
-        return { error: `missing value for oxlint flag ${flag}` };
+        return { error: `missing value for lint flag ${flag}` };
     } else {
       const next = raw.at(++index);
       if (
@@ -180,17 +180,17 @@ const inventoryArguments = (raw: readonly string[]) => {
         !literalWord(next) ||
         decodeShellWord(next).startsWith("-")
       )
-        return { error: `missing or nonliteral value for oxlint flag ${flag}` };
+        return { error: `missing or nonliteral value for lint flag ${flag}` };
       argument = decodeShellWord(next);
     }
     if (flag === "--threads") {
       // The pinned inventory process supplies one thread option of its own.
-      if (threadsSeen) return { error: "duplicate oxlint flag --threads" };
+      if (threadsSeen) return { error: "duplicate lint flag --threads" };
       if (
         !/^\+?[0-9]+$/u.test(argument) ||
         BigInt(argument) > 18_446_744_073_709_551_615n
       )
-        return { error: "invalid integer value for oxlint flag --threads" };
+        return { error: "invalid integer value for lint flag --threads" };
       threadsSeen = true;
       continue;
     }
@@ -491,11 +491,11 @@ export const lintInventoryCommands = (
               !raw.every(literalWord))) ||
           (raw.at(0) !== undefined && !literalWord(raw.at(0) ?? ""))
         )
-          errors.push(`${name}: unsupported or dynamic oxlint launcher`);
+          errors.push(`${name}: unsupported or dynamic lint launcher`);
         continue;
       }
       if (!raw.slice(0, offset).every(literalWord)) {
-        errors.push(`${name}: oxlint launcher must be literal`);
+        errors.push(`${name}: lint launcher must be literal`);
         continue;
       }
       const runtime = first === "bun" ? "bun" : "node";
@@ -566,7 +566,7 @@ export const lintInventoryCommands = (
     workspaceScripts.size === 0 &&
     context.entryScript === undefined
   )
-    errors.push("root lint scripts contain no supported oxlint invocation");
+    errors.push("root lint scripts contain no supported lint invocation");
   return {
     commands: errors.length === 0 ? commands : [],
     errors,

@@ -5,13 +5,11 @@ import {
   mkdtempSync,
   readdirSync,
   rmSync,
-  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-const repositoryRoot = path.resolve(import.meta.dir, "../../..");
 const CLI = path.join(import.meta.dir, "baseline-cli.ts");
 const FOCUS_RULE = "bun-test-hygiene/no-focused-tests";
 const TITLE_RULE = "bun-test-hygiene/no-identical-title";
@@ -66,12 +64,6 @@ const withRepository = (run: (repository: Repository) => void) => {
   const root = mkdtempSync(path.join(tmpdir(), "baseline-cli-"));
   try {
     git(root, "init", "-q", "-b", "main");
-    // The repository's own oxlint, as a consumer installs it.
-    symlinkSync(
-      path.join(repositoryRoot, "node_modules"),
-      path.join(root, "node_modules"),
-    );
-    writeFileSync(path.join(root, ".gitignore"), "node_modules\n");
     writeFileSync(path.join(root, "package.json"), "{}\n");
     const write = (file: string, text: string) =>
       writeFileSync(path.join(root, file), text);

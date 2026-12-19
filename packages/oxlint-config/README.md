@@ -1,6 +1,6 @@
 # @stll/oxlint-config
 
-Shared oxlint presets, JavaScript plugins, and toolchain policy for Stella
+Shared Bun lint presets, JavaScript plugins, and toolchain policy for Stella
 packages. Repository-specific rules and exceptions belong in the consuming
 repository's configuration.
 
@@ -12,17 +12,22 @@ bun add -d @stll/oxlint-config
 
 Run `bun lint --no-script --type-aware .` with Bun 1.5 or later. The
 `--no-script` flag prevents recursion in a package script named `lint`.
-Install `oxlint` for the config API. Only the standalone Oxlint runner needs
-`oxlint-tsgolint`. Use the exact versions in `@stll/oxlint-config/toolchain.json`.
+The preset bundles its configuration types. Bun loads the existing
+`oxlint.config.ts` file directly and runs the type-aware rules.
 
 Use the library preset in `oxlint.config.ts`:
 
 ```ts
-import { library } from "@stll/oxlint-config";
+import { bunRules, bunTestRules, library } from "@stll/oxlint-config";
 
 export default library({
+  rules: bunRules,
   ignorePatterns: ["dist/"],
   overrides: [
+    {
+      files: ["**/*.{test,spec}.{ts,tsx,js,jsx,mts,cts,mjs,cjs}"],
+      rules: bunTestRules,
+    },
     {
       files: ["scripts/**"],
       rules: { "no-console": "off" },
@@ -52,7 +57,7 @@ Include `.ts` hooks as well as `.tsx` components. Keep Vue composables and other
 frameworks outside these globs. Consumer `rules` take precedence over all preset
 rules, including scoped presets. Consumer `overrides` are applied last and can
 customize individual paths. React is activated only in the selected override.
-Oxlint resolves later overrides against the base plugin list: when configuring
+The preset resolves later overrides against the base plugin list: when configuring
 React rules in a consumer override, explicitly supply
 `plugins: [...libraryPlugins, "react"]` (plus any other consumer plugins) and
 select React-owned files. Framework-neutral
@@ -1110,7 +1115,7 @@ Workflows with no declared trust job retain their existing fork-CI policy.
 
 The comparison includes Bun declarations, Node selectors and support ranges,
 resolved TypeScript compiler versions (including workspace and compatibility
-aliases), oxlint, oxlint-tsgolint, and shared tooling pins. Lockfile
+aliases), any legacy oxlint and oxlint-tsgolint pins, and shared tooling pins. Lockfile
 resolutions determine installed package versions; manifest ranges alone do not.
 Resolution locations and importer bindings are retained: swapping compiler
 versions between workspaces cannot look unchanged. Compiler specifier changes
@@ -1194,7 +1199,7 @@ Unused declarations fail, and expiry follows the same scope as Rust exceptions.
 The fixture owns its isolated Rust home and offline setup; this declaration is
 not a sandbox or a general permission to execute historical compilers.
 
-`stll-toolchain-check` requires tracked JavaScript and TypeScript files selected by type-aware lint to belong to declared TypeScript projects. See the [Node scripts project recipe](https://github.com/stella/tooling/blob/main/README.md) for scripts outside the library project. The check inventories Oxlint-selected files and expands compiler configurations; it does not run lint or type checking.
+`stll-toolchain-check` requires tracked JavaScript and TypeScript files selected by type-aware lint to belong to declared TypeScript projects. See the [Node scripts project recipe](https://github.com/stella/tooling/blob/main/README.md) for scripts outside the library project. The check inventories files selected by Bun lint and expands compiler configurations; it does not run lint or type checking.
 
 The project-ownership guard models declared package-manager scripts, including
 literal filtered Bun build bodies and their script aliases with the selected

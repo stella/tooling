@@ -101,7 +101,7 @@ test("validation-only workspace leaves do not claim a type-aware lint scope", ()
   const root = lintInventoryCommands(manifest(scripts));
   expect(root.enabled).toBe(true);
   expect(root.errors).toEqual([
-    "root lint scripts contain no supported oxlint invocation",
+    "root lint scripts contain no supported lint invocation",
   ]);
 });
 

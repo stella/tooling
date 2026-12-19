@@ -141,7 +141,6 @@
     "vite": "8.4.1"
   },
   "peerDependencies": {
-    "oxlint": ">=1.93.0 <2",
     "vite": "8.3.5 || 8.3.7 || 8.4.1"
   },
   "peerDependenciesMeta": {

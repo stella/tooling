@@ -416,14 +416,12 @@ export const checkNodeProjects = ({
           });
       }
       if (commands.length === 0 && filteredCommands.length === 0)
-        throw new Error("workspace lint task has no declared oxlint commands");
+        throw new Error("workspace lint task has no declared lint commands");
     }
     commands.push(...filteredCommands);
-    // Filtered builds only count once their expanded bodies invoke oxlint.
+    // Filtered builds only count once their expanded bodies invoke the linter.
     if (commands.length === 0)
-      throw new Error(
-        "root lint scripts contain no supported oxlint invocation",
-      );
+      throw new Error("root lint scripts contain no supported lint invocation");
     // Bun lists canonical absolute paths, including /private/var on macOS.
     const canonicalRoot = realpathSync(root);
     const lintedFiles = commands.flatMap(({ cwd, args, runtime }) =>

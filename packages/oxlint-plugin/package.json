@@ -226,8 +226,7 @@
     "@types/node": "26.6.11"
   },
   "peerDependencies": {
-    "@oxlint/plugins": ">=1.93.0 <2",
-    "oxlint": ">=1.93.0 <2"
+    "@oxlint/plugins": ">=1.93.0 <2"
   },
   "engines": {
     "node": "^20.19.0 || >=22.12.0"

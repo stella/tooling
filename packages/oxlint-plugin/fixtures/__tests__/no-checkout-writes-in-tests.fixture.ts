@@ -111,7 +111,9 @@ symlink("fixture", "target");
 // oxlint-disable-next-line no-checkout-writes-in-tests/no-checkout-writes-in-tests -- fixture
 symlinkSync("fixture", "target");
 // oxlint-disable-next-line no-checkout-writes-in-tests/no-checkout-writes-in-tests -- fixture
-createWriteStream("out.log");
+createWriteStream("out.log").on("error", (error) => {
+  throw error;
+});
 // expect-clean: no-checkout-writes-in-tests/no-checkout-writes-in-tests
 unlink("/tmp/x");
 // oxlint-disable-next-line no-checkout-writes-in-tests/no-checkout-writes-in-tests -- fixture
