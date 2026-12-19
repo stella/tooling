@@ -13,7 +13,6 @@ import {
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { API } from "tsrs/async";
 
 const require = createRequire(import.meta.url);
 const configDirectory = path.resolve(
@@ -158,7 +157,7 @@ test.each(["js", "mjs", "cjs"] as const)(
   },
 );
 
-test("imported program files still need root membership, including combined inventory", async () => {
+test("imported program files still need root membership, including combined inventory", () => {
   const root = mkdtempSync(path.join(tmpdir(), "stll-import-membership-"));
   try {
     prepareNodeFixture(root);
@@ -186,19 +185,15 @@ test("imported program files still need root membership, including combined inve
       if (result.error !== undefined) throw result.error;
       return { status: result.status, output: result.stdout + result.stderr };
     };
-    const api = new API({ cwd: root });
-    try {
-      const roots = await api.parseConfigFile(
-        path.join(root, "scripts/tsconfig.json"),
-      );
-      expect(roots.errors).toEqual([]);
-      // The roots are exactly the included file; the imported helper is not one.
-      expect(roots.fileNames.map((file) => path.basename(file))).toEqual([
-        "index.ts",
-      ]);
-    } finally {
-      await api.close();
-    }
+    const roots = invoke("check", [
+      "--no-script",
+      "--noResolve",
+      "--listFilesOnly",
+      "--project=scripts/tsconfig.json",
+    ]);
+    expect(roots.status, roots.output).toBe(0);
+    expect(roots.output).toContain(path.join(root, "scripts/index.ts"));
+    expect(roots.output).not.toContain(path.join(root, "scripts/helper.ts"));
     const program = invoke("check", [
       "--no-script",
       "--listFilesOnly",

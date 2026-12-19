@@ -334,8 +334,7 @@ Every repository that uses these configs follows one toolchain:
   package's `typecheck` script runs
   `bun check --no-pretty --all --project=<tsconfig>`; do not call `tsc --noEmit`
   or wrap `tsc` in a custom script.
-- **No `typescript` package.** `bun check` and `bun lint` share the checker, and `stll-toolchain-check` resolves tsconfig projects with
-  tsrs, so no manifest installs `typescript` or `@typescript/native`. A
+- **No `typescript` package.** `bun check` and `bun lint` share the checker, and `stll-toolchain-check` uses Bun to discover project roots, so no manifest installs `typescript` or `@typescript/native`. A
   package that uses a tool which imports or peers on `typescript` keeps it
   only through its repository's own `typescriptAllowlist` (below); there is no
   shared list of such tools.
@@ -352,7 +351,7 @@ Every repository that uses these configs follows one toolchain:
   Exercise the artifact on the deployment architecture, including native
   modules and workers. See [Bun 1.5](https://bun.com/blog/bun-v1.5).
 - **Check projects with `bun check`.** Tools that need programmatic
-  compiler access, including tsconfig resolution, use `tsrs/async`
+  compiler access beyond project membership can use `tsrs/async`
   (`api.parseConfigFile`, then `await api.close()` on every path).
   For syntax trees use `oxc-parser` (`parseSync`). Pin both dependencies
   exactly. For import scans that can ignore type-only imports use
@@ -397,8 +396,8 @@ Every repository that uses these configs follows one toolchain:
   implements (`typescript` in `toolchain.json`).
 
 When the root lint script uses `bun lint --no-script`, the same command lists the
-files each lint script covers and reads every tsconfig with tsrs; the consumer
-installs no compiler for it.
+files each lint script covers. Bun resolves the matching project roots without
+installing a separate compiler.
 
 Use the library TypeScript preset:
 
@@ -492,9 +491,11 @@ checks root membership. Oxlint's
 `--tsconfig` flag changes import resolution; it does not select a type-aware
 ownership project. Only tracked JavaScript and TypeScript files selected by lint
 are checked; lint exclusions stay excluded. An unrelated, unreferenced config
-does not establish ownership. Bun supplies its file inventory with `--list-files` and tsrs
-expands inherited config, JSONC, includes and excludes; this
-check does not run lint rules or type checking. Unsupported lint launchers or
+does not establish ownership. Bun supplies its lint inventory with `--list-files`.
+The checker uses `bun check --noResolve --listFilesOnly --explainFiles`
+to distinguish roots selected by inherited includes and explicit file lists
+from imported files and ambient libraries. This inventory runs no lint rules or
+type checking. Unsupported lint launchers or
 unreadable project configurations produce diagnostics rather than bypassing the
 check. Add the appropriate shared project declaration instead of suppressing the
 rule.
