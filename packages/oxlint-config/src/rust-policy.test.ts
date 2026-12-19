@@ -93,7 +93,9 @@ test("local array additions preserve shared entries and converge", async () => {
     expect(await read(root, "clippy.toml")).toMatchObject({
       "disallowed-methods": [...methods, method],
     });
-    expect(await generateRustPolicy({ root, input, mode: "check" })).toEqual([]);
+    expect(await generateRustPolicy({ root, input, mode: "check" })).toEqual(
+      [],
+    );
   });
 });
 
