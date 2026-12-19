@@ -175,6 +175,12 @@ export default library({
       rules: { "no-dropped-fake-timers/no-dropped-fake-timers": "error" },
     },
     {
+      files: [
+        "packages/oxlint-plugin/fixtures/__tests__/no-internal-module-mock*.fixture.ts",
+      ],
+      rules: { "no-internal-module-mock/no-internal-module-mock": "error" },
+    },
+    {
       // The rule itself skips files outside test files and `helperDirs`.
       files: [`${TEST_STATE_FIXTURES}/**/*.ts`],
       rules: {

@@ -77,22 +77,37 @@ export type ReferenceRoot =
   | { type: typeof REFERENCE_ROOT.import; source: string; imported: string };
 
 /**
+ * Whether `boundArguments` is the exact count, or a lower bound because a
+ * `.bind` spread an array of unknown length (`f.bind(null, ...rest)`).
+ */
+export const BOUND_COUNT = { exact: "exact", atLeast: "atLeast" } as const;
+export type BoundCount = (typeof BOUND_COUNT)[keyof typeof BOUND_COUNT];
+
+/**
  * A trusted root and the properties read off it. `boundArguments` counts the
  * arguments `.bind` fixed ahead of the call's own (`Date.bind(null, value)`
- * has one).
+ * has one); `boundCount` says whether that count is exact.
  */
 export type TrustedReference = {
   root: ReferenceRoot;
   path: readonly string[];
   boundArguments: number;
+  boundCount: BoundCount;
 };
+
+/** Whether `.bind` may have fixed arguments ahead of the call's own. */
+export const mayHaveBoundArguments = ({
+  boundArguments,
+  boundCount,
+}: TrustedReference): boolean =>
+  boundArguments > 0 || boundCount === BOUND_COUNT.atLeast;
 
 const memberOf = (
   owner: TrustedReference,
   key: string,
 ): TrustedReference | null => {
-  const { root, path, boundArguments } = owner;
-  if (boundArguments > 0) {
+  const { root, path } = owner;
+  if (mayHaveBoundArguments(owner)) {
     return null;
   }
   if (path.length === 0) {
@@ -113,6 +128,7 @@ const memberOf = (
             },
             path: [],
             boundArguments: 0,
+            boundCount: BOUND_COUNT.exact,
           };
         }
         break;
@@ -120,7 +136,12 @@ const memberOf = (
         root satisfies never;
     }
   }
-  return { root, path: [...path, key], boundArguments: 0 };
+  return {
+    root,
+    path: [...path, key],
+    boundArguments: 0,
+    boundCount: BOUND_COUNT.exact,
+  };
 };
 
 /**
@@ -369,6 +390,7 @@ const collect = (
       references: target.references.map((reference) => ({
         ...reference,
         boundArguments: reference.boundArguments + fixed,
+        boundCount: spread ? BOUND_COUNT.atLeast : reference.boundCount,
       })),
       opaque: target.opaque || spread,
     };
@@ -390,6 +412,7 @@ const collect = (
           root: { type: REFERENCE_ROOT.global },
           path: GLOBAL_OBJECTS.has(expression.name) ? [] : [expression.name],
           boundArguments: 0,
+          boundCount: BOUND_COUNT.exact,
         },
       ],
       opaque: false,
@@ -408,6 +431,7 @@ const collect = (
               root: { type: REFERENCE_ROOT.import, ...binding },
               path: [],
               boundArguments: 0,
+              boundCount: BOUND_COUNT.exact,
             },
           ],
           opaque: false,
@@ -546,10 +570,7 @@ export const resolveTrustedReferences = (
     case POLARITY.reports:
       return references;
     case POLARITY.allows:
-      return opaque ||
-        references.some(({ boundArguments }) => boundArguments > 0)
-        ? []
-        : references;
+      return opaque || references.some(mayHaveBoundArguments) ? [] : references;
     default:
       polarity satisfies never;
       throw new Error(`unknown polarity ${String(polarity)}`);

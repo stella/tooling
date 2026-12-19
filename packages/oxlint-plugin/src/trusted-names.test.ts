@@ -21,6 +21,8 @@ const OWNERS = {
   "fake-timers.ts": [],
   // Calls on `jest` and `vi` are matched through fake-timers.ts.
   "no-dropped-fake-timers.ts": [],
+  // Module mocks are matched through trusted references.
+  "no-internal-module-mock.ts": [],
   // Locals are followed to the values they are declared and assigned with;
   // another module's exports are read by their declared names.
   "no-direct-test-state.ts": ["localVariable", "configExportsOfFile"],

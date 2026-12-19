@@ -133,22 +133,28 @@ export const noDirectTestStatePluginSpecifier =
   "@stll/oxlint-plugin/no-direct-test-state";
 export const noDroppedFakeTimersPluginSpecifier =
   "@stll/oxlint-plugin/no-dropped-fake-timers";
+export const noInternalModuleMockPluginSpecifier =
+  "@stll/oxlint-plugin/no-internal-module-mock";
 
 // Process state a test leaves behind: the environment, validated
-// configuration and a fake clock. `no-direct-test-state` checks test files
-// and its `helperDirs`; `no-dropped-fake-timers` checks every file it is
-// enabled for, so scope it to tests and test helpers in the configuration.
+// configuration, a fake clock and module mocks. `no-direct-test-state`
+// checks test files and its `helperDirs`; `no-dropped-fake-timers` and
+// `no-internal-module-mock` check every file they are enabled for, so scope
+// them to tests and test helpers in the configuration.
 export const testStatePluginSpecifiers: string[] = [
   noDirectTestStatePluginSpecifier,
   noDroppedFakeTimersPluginSpecifier,
+  noInternalModuleMockPluginSpecifier,
 ];
 
 export const testStateRules: {
   "no-direct-test-state/no-direct-test-state": "error";
   "no-dropped-fake-timers/no-dropped-fake-timers": "error";
+  "no-internal-module-mock/no-internal-module-mock": "error";
 } = {
   "no-direct-test-state/no-direct-test-state": "error",
   "no-dropped-fake-timers/no-dropped-fake-timers": "error",
+  "no-internal-module-mock/no-internal-module-mock": "error",
 };
 
 export const noObjectShapeMutationPluginSpecifier =

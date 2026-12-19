@@ -587,8 +587,9 @@ name a project's own sleep helpers, timeout helpers and Playwright modules,
 each by package name or by a path relative to the directory Bun runs in;
 a path matches every import that resolves to the same file.
 `testStateRules` (no direct writes to process environment or shared config
-outside a test-state fixture, and no fake timers dropped without restoring
-real ones), with `testStatePluginSpecifiers`, are scoped the same way.
+outside a test-state fixture, no fake timers dropped without restoring real
+ones, and no module mocks of the repository's own modules), with
+`testStatePluginSpecifiers`, are scoped the same way.
 `@stll/test-kit` provides the replacements those rules point to.
 
 When using `no-unsafe-inner-html`, disable the blanket `react/no-danger` rule.
