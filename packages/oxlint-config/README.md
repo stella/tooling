@@ -848,10 +848,19 @@ Build adapters use the installed configuration loaders and bind their behavior t
 tsdown 0.23.5, Vite 8.3.5, or @nuxt/module-builder 1.0.3 (unbuild 3.6.1 and
 mkdist 2.4.1). They record final transform targets, including separate Nuxt module
 and runtime entries. No syntax lowering records `esnext`.
-Only exact single build invocations (`tsdown`, `vite build`, or
-`nuxt-module-build build`) are supported. Shell composition, environment prefixes,
-launchers, directory changes, workspace filters, CLI overrides, and pre/post build
-lifecycle scripts fail.
+The resolver accepts exact single build invocations (`tsdown`, `vite build`,
+`nuxt-module-build build`, or the Bun ESM command below). Shell composition,
+environment prefixes, launchers, directory changes, workspace filters, CLI
+overrides, and pre/post build lifecycle scripts fail.
+
+For Bun ESM packages, list one or more literal `src/<name>.ts` entry points
+before the fixed flags. Bun emits modern JavaScript without a language-level
+transform target, so the contract records `esnext`.
+
+```sh
+bun build src/index.ts --outdir=dist --target=bun --packages=external --splitting --sourcemap=linked --entry-naming='[name].mjs' --dts
+```
+
 Vite accepts its version-bound default plugin pipeline and the default
 `@vitejs/plugin-vue` 6.0.8 factory; custom Vue compiler, template, script, and feature
 options are unsupported. Nuxt accepts the version-bound builder and immutable target

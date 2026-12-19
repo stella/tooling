@@ -177,10 +177,6 @@ test("imported program files still need root membership, including combined inve
       path.join(root, "scripts/helper.ts"),
       'import { existsSync } from "node:fs"; export const description = existsSync(".") ? "present" : "missing";\n',
     );
-    const compiler = path.join(
-      path.dirname(require.resolve("tsrs/package.json")),
-      "bin/tsrs",
-    );
     const invoke = (executable: string, args: string[]) => {
       const result = spawnSync(process.execPath, [executable, ...args], {
         cwd: root,
@@ -203,10 +199,10 @@ test("imported program files still need root membership, including combined inve
     } finally {
       await api.close();
     }
-    const program = invoke(compiler, [
+    const program = invoke("check", [
+      "--no-script",
       "--listFilesOnly",
-      "-p",
-      "scripts/tsconfig.json",
+      "--project=scripts/tsconfig.json",
     ]);
     expect(program.status, program.output).toBe(0);
     expect(program.output).toContain(path.join(root, "scripts/helper.ts"));

@@ -79,7 +79,7 @@
     "access": "public"
   },
   "scripts": {
-    "build": "tsdown",
+    "build": "bun build src/index.ts src/budget.ts src/db-clock.ts src/dom.ts src/env-write-guard.ts src/forbid-network.ts src/preload.ts src/preload-report.ts src/retry-loopback.ts src/test-state.ts src/watchdog.ts src/watchdog-worker.ts --outdir=dist --target=bun --packages=external --splitting --sourcemap=linked --entry-naming='[name].mjs' --dts",
     "typecheck": "bun check -i --no-pretty --all --project=tsconfig.json",
     "test": "bun test src"
   },
