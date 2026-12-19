@@ -51,7 +51,6 @@ export const noRawColorsPluginSpecifier = "@stll/oxlint-config/no-raw-colors";
 
 export const bunRules = {
   "bun/fast-check-no-unseeded-random": "error",
-  "bun/no-cast-to-brand": "error",
   "bun/no-negative-repeat-count": "error",
   "bun/no-unhandled-emitter-errors": "error",
 } satisfies Rules;
