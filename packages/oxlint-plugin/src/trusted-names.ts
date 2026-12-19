@@ -160,9 +160,12 @@ const following = (
 type PatternSource = { source: unknown; properties: string[] };
 // `properties` is the member path from the assigned value to the binding,
 // or null when a computed key hides it; `fallbacks` are defaults on the way.
+// `throughRest` marks a binding inside an object rest, which keeps only the
+// source's other own enumerable properties.
 type PatternPaths = {
   properties: string[] | null;
   fallbacks: PatternSource[];
+  throughRest: boolean;
 };
 
 // Where `binding`, an identifier node, sits in a declaration or assignment
@@ -175,7 +178,9 @@ const patternPaths = (
     return null;
   }
   if (pattern.type === "Identifier") {
-    return pattern === binding ? { properties: [], fallbacks: [] } : null;
+    return pattern === binding
+      ? { properties: [], fallbacks: [], throughRest: false }
+      : null;
   }
   if (pattern.type === "AssignmentPattern") {
     const found = patternPaths(binding, pattern.left);
@@ -202,6 +207,7 @@ const patternPaths = (
           ? null
           : [property, ...found.properties],
       fallbacks: found.fallbacks,
+      throughRest: found.throughRest,
     };
   };
   if (pattern.type === "ArrayPattern" && Array.isArray(pattern.elements)) {
@@ -217,12 +223,17 @@ const patternPaths = (
     return null;
   }
   for (const property of pattern.properties) {
-    // An object rest copies the source's other own properties, so its
-    // members are the source's.
+    // An object rest copies the source's other own enumerable properties:
+    // its members may be the source's, or missing (a sibling key, an
+    // inherited or non-enumerable member).
     if (isAstNode(property) && property.type === "RestElement") {
       const found = patternPaths(binding, property.argument);
       if (found !== null) {
-        return found;
+        return {
+          properties: found.properties,
+          fallbacks: found.fallbacks,
+          throughRest: true,
+        };
       }
       continue;
     }
@@ -435,6 +446,9 @@ const collect = (
             found.properties,
           ),
     );
+    if (found.throughRest) {
+      parts.push(OPAQUE);
+    }
     return merge(parts);
   };
   const parts: TrustedReferences[] = variable.defs.map((definition) => {

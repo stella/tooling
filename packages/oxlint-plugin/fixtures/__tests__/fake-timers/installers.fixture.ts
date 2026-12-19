@@ -39,6 +39,18 @@ test("a local that may still hold an installer", async () => {
   await waitFor(() => true);
 });
 
+// The rest drops the `useRealTimers` key read beside it, so calling it
+// through the rest is no restoration.
+const { useRealTimers, ...timerControls } = jest;
+void useRealTimers;
+
+test("a restore through an object rest", async () => {
+  jest.useFakeTimers();
+  timerControls.useRealTimers();
+  // oxlint-disable-next-line bun-test-hygiene/no-wait-for-under-fake-timers
+  await waitFor(() => true);
+});
+
 test("a returned sinon clock", async () => {
   const clock = sinon.useFakeTimers();
   clock.restore();
