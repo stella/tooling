@@ -22,7 +22,14 @@ const keys = (value: Record<string, unknown>, allowed: string[]) => {
 };
 export const parseRustPolicy = (input: unknown) => {
   if (!record(input)) throw new Error("Rust policy input must be an object");
-  keys(input, ["kind", "exceptions"]);
+  keys(input, ["kind", "exceptions", "testRunner"]);
+  const testRunner = input["testRunner"];
+  if (
+    testRunner !== undefined &&
+    testRunner !== "cargo" &&
+    testRunner !== "nextest"
+  )
+    throw new Error("testRunner must be cargo or nextest");
   if (input["kind"] !== "single-crate" && input["kind"] !== "workspace")
     throw new Error("kind must be single-crate or workspace");
   const exceptions = input["exceptions"] ?? [];
@@ -54,7 +61,7 @@ export const parseRustPolicy = (input: unknown) => {
     });
     return { file: entry["file"], path, value: entry["value"], mode };
   });
-  return { kind: input["kind"], exceptions: parsedExceptions };
+  return { kind: input["kind"], testRunner, exceptions: parsedExceptions };
 };
 const merge = (
   target: Record<string, unknown>,
@@ -130,9 +137,19 @@ export const generateRustPolicy = async ({
     workspace["resolver"] !== undefined
   )
     generatedWorkspace["resolver"] = workspace["resolver"];
+  const config = await template("cargo-config.toml");
+  if (policy.testRunner === "nextest") {
+    const aliases = config["alias"];
+    if (!record(aliases)) throw new Error("missing Cargo aliases");
+    aliases["ci-test"] =
+      "nextest run --workspace --all-features --locked --cargo-profile ci";
+    // Nextest does not discover doctests.
+    aliases["ci-test-doc"] =
+      "test --workspace --all-features --locked --doc --profile ci";
+  }
   const outputs = new Map<string, Record<string, unknown>>([
     ["Cargo.toml", cargoPolicy],
-    [".cargo/config.toml", await template("cargo-config.toml")],
+    [".cargo/config.toml", config],
     ["rustfmt.toml", await template("rustfmt.toml")],
     ["clippy.toml", await template("clippy.toml")],
   ]);

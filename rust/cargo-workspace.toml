@@ -105,7 +105,8 @@ wildcard_imports = "deny"
 [profile.release]
 lto = "fat"
 codegen-units = 1
-panic = "abort"
+# Native bindings must be able to catch a panic before it crosses the FFI boundary.
+panic = "unwind"
 strip = "symbols"
 
 [profile.dev]
