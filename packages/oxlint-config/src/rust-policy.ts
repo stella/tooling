@@ -48,9 +48,70 @@ const parseExclusions = (input: unknown) => {
   }
   return files;
 };
+const clippyHosts = ["linux", "macos", "windows"] as const;
+/** Each entry limits how Clippy runs on one Cargo root. */
+const parseClippy = (input: unknown) => {
+  if (!array(input)) throw new Error("clippy must be an array");
+  const roots = new Map<
+    string,
+    {
+      hosts: (typeof clippyHosts)[number][] | undefined;
+      features: string[] | undefined;
+      targets: string[] | undefined;
+      reason: string;
+    }
+  >();
+  for (const entry of input) {
+    if (!record(entry)) throw new Error("clippy entry must be an object");
+    keys(entry, ["file", "hosts", "features", "targets", "reason"]);
+    const { file, reason } = entry;
+    if (
+      typeof file !== "string" ||
+      typeof reason !== "string" ||
+      reason.trim().length === 0 ||
+      (entry["hosts"] === undefined &&
+        entry["features"] === undefined &&
+        entry["targets"] === undefined)
+    )
+      throw new Error(
+        "clippy entries require file, nonempty reason, and hosts, features or targets",
+      );
+    if (roots.has(file)) throw new Error(`duplicate clippy entry: ${file}`);
+    const hosts = optionalList(entry["hosts"])?.map((name) => {
+      const host = clippyHosts.find((known) => known === name);
+      if (host === undefined)
+        throw new Error(`clippy hosts must be ${clippyHosts.join(", ")}`);
+      return host;
+    });
+    const features = optionalList(entry["features"])?.map((feature) => {
+      if (typeof feature !== "string" || !/^[^\s,-][^\s,]*$/u.test(feature))
+        throw new Error("clippy features must be Cargo feature names");
+      return feature;
+    });
+    const targets = optionalList(entry["targets"])?.map((target) => {
+      if (typeof target !== "string" || !/^[a-z0-9][\w.-]*$/u.test(target))
+        throw new Error("clippy targets must be Rust target triples");
+      return target;
+    });
+    roots.set(file, { hosts, features, targets, reason });
+  }
+  return roots;
+};
+const optionalList = (value: unknown) => {
+  if (value === undefined) return undefined;
+  if (
+    !array(value) ||
+    value.length === 0 ||
+    new Set(value).size !== value.length
+  )
+    throw new Error(
+      "clippy hosts, features and targets must be nonempty unique arrays",
+    );
+  return value;
+};
 export const parseRustPolicy = (input: unknown) => {
   if (!record(input)) throw new Error("Rust policy input must be an object");
-  keys(input, ["kind", "exceptions", "exclusions", "testRunner"]);
+  keys(input, ["kind", "clippy", "exceptions", "exclusions", "testRunner"]);
   const testRunner = input["testRunner"];
   if (
     testRunner !== undefined &&
@@ -94,6 +155,7 @@ export const parseRustPolicy = (input: unknown) => {
     kind,
     testRunner,
     exceptions: parsedExceptions,
+    clippy: parseClippy(input["clippy"] ?? []),
     exclusions: parseExclusions(input["exclusions"] ?? []),
   };
 };
@@ -119,7 +181,7 @@ const requirePolicyTable = (value: unknown): Record<string, unknown> => {
     throw new Error("exception path must name an existing policy value");
   return value;
 };
-const template = async (name: string) => {
+export const rustTemplate = async (name: string) => {
   const text =
     typeof STLL_RUST_TEMPLATES === "undefined"
       ? await readFile(
@@ -160,6 +222,21 @@ const checkExclusions = ({
       );
   }
 };
+const checkClippyRoots = (
+  clippy: ReadonlyMap<string, unknown>,
+  roots: readonly CargoRoot[],
+) => {
+  const manifests = new Set(
+    roots.map(({ directory }) => posix.join(directory, "Cargo.toml")),
+  );
+  for (const file of clippy.keys())
+    if (!manifests.has(file))
+      throw new Error(
+        `clippy entry matches no Cargo root: ${file}; correct the path or remove the entry`,
+      );
+};
+export const uncoveredManifests = (files: readonly string[]) =>
+  `Cargo manifests outside the Rust policy: ${files.join(", ")}; add them to workspace.members, or set "kind" to "repository" to cover every Cargo root, then run stll-rust-policy. Exclude only vendored third-party crates, under "exclusions" with a reason`;
 type PolicyTargetsOptions = {
   repository: string;
   policy: ReturnType<typeof parseRustPolicy>;
@@ -171,9 +248,9 @@ type PolicyTargets = {
   uncovered: string[];
 };
 /** Resolve what the policy governs and which tracked manifests it does not reach. */
-const policyTargets = async ({
+export const policyTargets = async ({
   repository,
-  policy: { kind, exclusions },
+  policy: { kind, clippy, exclusions },
   mode,
 }: PolicyTargetsOptions): Promise<PolicyTargets> => {
   if (kind === "repository") {
@@ -182,6 +259,7 @@ const policyTargets = async ({
       repository,
       manifests.filter((file) => !exclusions.has(file)),
     );
+    checkClippyRoots(clippy, roots);
     const governed = governedManifests(roots);
     checkExclusions({ exclusions, manifests, governed });
     return {
@@ -200,6 +278,7 @@ const policyTargets = async ({
       ? await rustWorkspaceMembers(repository, manifest)
       : [];
   const roots: CargoRoot[] = [{ directory: ".", kind, members }];
+  checkClippyRoots(clippy, roots);
   // Generation needs Git only to validate exclusions.
   if (mode === "write" && exclusions.size === 0)
     return { roots, configurations: [], uncovered: [] };
@@ -241,17 +320,14 @@ export const generateRustPolicy = async ({
     mode,
   });
   const failures: string[] = [];
-  if (uncovered.length > 0)
-    failures.push(
-      `Cargo manifests outside the Rust policy: ${uncovered.join(", ")}; add them to workspace.members, or set "kind" to "repository" to cover every Cargo root, then run stll-rust-policy. Exclude only vendored third-party crates, under "exclusions" with a reason`,
-    );
+  if (uncovered.length > 0) failures.push(uncoveredManifests(uncovered));
   const outputs = new Map<string, Record<string, unknown>>();
   const rootPlans = new Map<string, RootPlan>();
   const memberFiles = new Set<string>();
   for (const { directory, kind, members } of roots) {
     const file = posix.join(directory, "Cargo.toml");
     const source = await readFile(join(repository, file), "utf8");
-    const cargoPolicy = await template(
+    const cargoPolicy = await rustTemplate(
       kind === "workspace" ? "cargo-workspace.toml" : "cargo-root.toml",
     );
     const workspace = parseRustToml(source)["workspace"];
@@ -275,7 +351,7 @@ export const generateRustPolicy = async ({
       previousMembers: previousMemberPaths(source),
     });
   }
-  const config = await template("cargo-config.toml");
+  const config = await rustTemplate("cargo-config.toml");
   if (policy.testRunner === "nextest") {
     const aliases = config["alias"];
     if (!record(aliases)) throw new Error("missing Cargo aliases");
@@ -292,7 +368,10 @@ export const generateRustPolicy = async ({
     "clippy.toml",
     ...configurations,
   ]))
-    outputs.set(file, await template(posix.basename(file).replace(/^\./u, "")));
+    outputs.set(
+      file,
+      await rustTemplate(posix.basename(file).replace(/^\./u, "")),
+    );
   for (const member of memberFiles)
     if (!rootPlans.has(member))
       outputs.set(member, { lints: { workspace: true } });

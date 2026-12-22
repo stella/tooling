@@ -20,8 +20,7 @@ consumer files; consumers check drift in CI.
 ## Recommended Checks
 
 ```bash
-cargo fmt --all -- --check
-cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+bunx --no-install stll-rust-policy --check --clippy
 cargo ci-stella-lint
 cargo test --workspace --all-features --locked
 cargo audit
@@ -99,6 +98,56 @@ policy. Exclude each by its exact path, with a reason:
 An exclusion fails when it matches no tracked manifest or names a workspace
 member; add such a member to Cargo's `workspace.exclude` first. Git submodules
 are separate repositories and need their own check.
+
+### Linting every Cargo root
+
+`--clippy` derives the same roots as `--check`, then runs `cargo fmt -- --check`
+and `cargo clippy --workspace --all-targets --all-features --locked -- -D warnings`
+in each root's directory, so its own toolchain file and Cargo settings apply. It
+continues after a failure, reports every failing root, and exits nonzero. A new
+crate is linted without registration. Install Rust with rustfmt and Clippy, and
+prepare any generated sources, before one CI step:
+
+```bash
+bunx --no-install stll-rust-policy --check --clippy
+```
+
+`--clippy` alone neither checks drift nor writes files. The
+`check-rust-policy` action runs it with `clippy: "true"`.
+
+Declare a root that cannot use the default command, with a reason:
+
+```json
+{
+  "kind": "repository",
+  "clippy": [
+    {
+      "file": "apps/example/Cargo.toml",
+      "hosts": ["macos", "windows"],
+      "features": ["preview"],
+      "reason": "Uses native windows; the probe feature fails Clippy by design"
+    }
+  ]
+}
+```
+
+`hosts` lists where the root can run (`linux`, `macos`, `windows`); `features`
+replaces `--all-features`; `targets` lists Rust target triples, such as
+`wasm32-unknown-unknown`, that Clippy also analyzes after its default run. Each
+entry needs at least one of the three. Install listed targets first: a missing one
+fails the root. An entry that matches no Cargo root fails. On other
+hosts the root is listed as `NOT RUN`, and the command still succeeds when the
+remaining roots pass, so add a job for it on a listed host:
+
+```bash
+bunx --no-install stll-rust-policy --clippy --root apps/example/Cargo.toml
+```
+
+`--root` fails when the host cannot run that root. Clippy analyzes Cargo's default
+target (the host, unless Cargo's `build.target` selects another) plus the listed
+targets. Code compiled only for any other target is not linted.
+
+### Generating and checking
 
 Run from the repository root of a Git checkout:
 

@@ -1336,7 +1336,8 @@ whole-valued floats become integers, and unsafe integers fail before writes.
 Run `bunx --no-install stll-rust-policy` at the repository root with
 `stll-rust-policy.json` containing `{ "kind": "single-crate" }`. Select
 `"repository"` to derive every Cargo root from tracked manifests; the check fails
-for each tracked `Cargo.toml` the policy does not govern. Use
+for each tracked `Cargo.toml` the policy does not govern. `--clippy` runs the
+format check and Clippy in every governed Cargo root. Use
 `--check` in CI to report drift without writes and `--config <path>` to select
 another input. The published CLI embeds the canonical `rust/` templates and
 merges policy into Cargo, Cargo aliases, rustfmt, and Clippy configuration.
