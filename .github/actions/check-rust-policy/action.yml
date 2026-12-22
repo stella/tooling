@@ -1,5 +1,9 @@
 name: Check Rust policy
 description: Verify generated Rust configuration against this tooling revision with Bun
+inputs:
+  clippy:
+    description: Set to true to also format-check and lint every Cargo root; requires Rust with rustfmt and Clippy
+    default: "false"
 runs:
   using: composite
   steps:
@@ -10,3 +14,7 @@ runs:
     - name: Check generated Rust configuration
       shell: bash
       run: bun "$GITHUB_ACTION_PATH/../../../packages/oxlint-config/src/rust-policy-cli.ts" --check
+    - name: Lint every Cargo root
+      if: inputs.clippy == 'true'
+      shell: bash
+      run: bun "$GITHUB_ACTION_PATH/../../../packages/oxlint-config/src/rust-policy-cli.ts" --clippy
