@@ -1,5 +1,37 @@
 # @stll/oxlint-config
 
+## 7.0.0
+
+### Major Changes
+
+- [#338](https://github.com/stella/tooling/pull/338) [`f4eb77e`](https://github.com/stella/tooling/commit/f4eb77e4df194ec434f77763b59d28d36a7fcd6b) Thanks [@jan-kubica](https://github.com/jan-kubica)! - `stll-rust-policy --check` covers every tracked `Cargo.toml`. A manifest that
+  the configured Cargo root does not govern now fails the check. Existing
+  `single-crate` and `workspace` inputs remain valid when they cover every
+  manifest. Otherwise set `"kind": "repository"`, which derives all Cargo roots
+  from the tracked manifests, and run `stll-rust-policy`. List vendored
+  third-party manifests under `exclusions` with a reason. `--check` must run at the
+  root of a Git checkout.
+
+- [#337](https://github.com/stella/tooling/pull/337) [`654f20c`](https://github.com/stella/tooling/commit/654f20cea2583695e896830b4e69edb3e38f6b8e) Thanks [@jan-kubica](https://github.com/jan-kubica)! - Remove the tsdown adapter from `stll-publish-contract`. Packages using tsdown
+  must migrate to a supported build before upgrading. For ESM libraries, use
+  the documented Bun build command with explicit entries and declarations.
+  Regenerate `publish-contract.json` with `stll-publish-contract --write` and
+  review the emitted targets.
+
+  The Vite adapter now checks Rolldown's native plugin version and the manifest
+  callback against the installed Vite pipeline. Nuxt support is unchanged.
+
+### Minor Changes
+
+- [#339](https://github.com/stella/tooling/pull/339) [`b78d56d`](https://github.com/stella/tooling/commit/b78d56d2a56f6f79e3c85df71a17598cccab7654) Thanks [@jan-kubica](https://github.com/jan-kubica)! - Add `stll-rust-policy --clippy`: it runs the format check and Clippy in every
+  Cargo root the policy governs, reports each failure, and lists roots the current
+  host cannot run. Optional `clippy` entries in `stll-rust-policy.json` limit one
+  root to named hosts or features, or add target triples, with a reason; `--root` runs a single root.
+
+### Patch Changes
+
+- [#336](https://github.com/stella/tooling/pull/336) [`cc9a299`](https://github.com/stella/tooling/commit/cc9a29935969a6bd550b820f856e57fa8d72f777) Thanks [@jan-kubica](https://github.com/jan-kubica)! - Remove the inactive severity-only branded cast setting and document how to enforce checks for specific exported types.
+
 ## 6.0.0
 
 ### Major Changes
