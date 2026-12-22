@@ -1,3 +1,5 @@
+import { posix } from "node:path";
+
 const marker = "# stll-rust-policy-owned-v1: ";
 const markerPrefix = "# stll-rust-policy-owned-";
 const record = (value: unknown): value is Record<string, unknown> =>
@@ -16,18 +18,18 @@ export const policyLeaves = (
         : [[...prefix, key]],
     );
 
+// Any manifest can be a Cargo root, or have been one before joining a workspace.
 const inManagedScope = (file: string, path: string[]) => {
-  if (file === "rustfmt.toml" || file === "clippy.toml")
+  if (/^\.?(?:clippy|rustfmt)\.toml$/u.test(posix.basename(file)))
     return path.length === 1;
   if (file === ".cargo/config.toml")
     return path.length === 2 && path.at(0) === "alias";
   if (!file.endsWith("Cargo.toml")) return false;
-  const root = file === "Cargo.toml";
-  if (root && path.at(0) === "profile")
+  if (path.at(0) === "profile")
     return (
       path.length === 3 && ["release", "dev", "ci"].includes(path.at(1) ?? "")
     );
-  const lintPath = path.at(0) === "workspace" && root ? path.slice(1) : path;
+  const lintPath = path.at(0) === "workspace" ? path.slice(1) : path;
   if (lintPath.at(0) !== "lints") return false;
   if (lintPath.length === 2) return lintPath.at(1) === "workspace";
   if (!["rust", "rustdoc", "clippy"].includes(lintPath.at(1) ?? ""))
