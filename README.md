@@ -687,7 +687,8 @@ bunx --no-install stll-rust-policy --check
 The generator owns Cargo lint/profile values, Cargo aliases, rustfmt and Clippy
 policy from `rust/`; `--check` reports drift without writing. Unrelated TOML
 values survive generation; comments and layout are canonicalized. See
-[rust/README.md](rust/README.md) for workspace members and reasoned exceptions.
+[rust/README.md](rust/README.md) for workspace members, several Cargo roots,
+vendored exclusions, and reasoned exceptions.
 
 Install the stable source lint using an exact tooling commit, then run it after
 Clippy. Replace `<sha>` with the commit containing the adopted checker:

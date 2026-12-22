@@ -52,7 +52,55 @@ panics. Cargo runs the tests by default. Projects using nextest can select
 `"testRunner": "nextest"` and run both `cargo ci-test` and `cargo ci-test-doc`
 to include doctests under the CI profile.
 
-Run from the repository root:
+### Several Cargo roots
+
+`--check` reads every `Cargo.toml` tracked by Git and fails, naming each one,
+when the policy does not govern it. The root manifest must be tracked. An
+untracked manifest is ignored unless it is a workspace member: member discovery
+reads the file system, so globs and path dependencies also select untracked
+crates. The `single-crate` and `workspace` kinds govern only the root manifest and its
+members. For standalone fuzz or benchmark crates, monorepos without a root
+manifest, and crates in a subdirectory, use:
+
+```json
+{ "kind": "repository" }
+```
+
+Cargo roots are derived, never listed: each tracked manifest with a
+`[workspace]` table is a workspace root with the members described above, and
+every remaining manifest is a single-crate root. A new crate therefore fails
+`--check` until `stll-rust-policy` generates its policy. Run `git add` on a new
+manifest before generating.
+
+`rustfmt.toml`, `clippy.toml`, and `.cargo/config.toml` are generated once at the
+repository root; Cargo, Clippy, and rustfmt find them from parent directories.
+Clippy and rustfmt use only the nearest file, so the `repository` kind also
+generates the policy into tracked `clippy.toml` and `rustfmt.toml` files (and
+their dotted names) between the root and a governed crate. Keep project entries
+as exceptions for that file, or delete it to use the root one. Cargo aliases act on the Cargo root of the
+current directory: run `cargo ci-clippy` in each root. Exceptions name nested
+manifests by path, for example `"file": "fuzz/Cargo.toml"`.
+
+Vendored third-party crates are the only manifests that may stay outside the
+policy. Exclude each by its exact path, with a reason:
+
+```json
+{
+  "kind": "repository",
+  "exclusions": [
+    {
+      "file": "vendor/example/Cargo.toml",
+      "reason": "Vendored third-party crate"
+    }
+  ]
+}
+```
+
+An exclusion fails when it matches no tracked manifest or names a workspace
+member; add such a member to Cargo's `workspace.exclude` first. Git submodules
+are separate repositories and need their own check.
+
+Run from the repository root of a Git checkout:
 
 ```bash
 bunx --no-install stll-rust-policy
