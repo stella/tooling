@@ -32,7 +32,8 @@ const checkRealAncestors = async (root: string, directory: string) => {
     await checkGeneratedOutput(join(parent, ".stll-path-check"));
   }
 };
-const safeManifest = async (root: string, directory: string) => {
+/** Read a manifest through real directories; undefined means it is absent. */
+export const safeManifest = async (root: string, directory: string) => {
   await checkRealAncestors(root, directory);
   const path = join(root, directory, "Cargo.toml");
   const output = await checkGeneratedOutput(path);

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import {
   link,
   mkdir,
@@ -19,10 +19,12 @@ import { generateRustPolicy, parseRustPolicy } from "./rust-policy";
 const fixture = async (run: (root: string) => Promise<void>) => {
   const root = await mkdtemp(join(tmpdir(), "rust-policy-"));
   try {
+    execFileSync("git", ["init", "-q"], { cwd: root });
     await writeFile(
       join(root, "Cargo.toml"),
       '[package]\nname = "fixture"\nversion = "0.1.0"\nedition = "2024"\n[dependencies]\nserde = "1"\n',
     );
+    execFileSync("git", ["add", "Cargo.toml"], { cwd: root });
     await run(root);
   } finally {
     await rm(root, { recursive: true, force: true });
