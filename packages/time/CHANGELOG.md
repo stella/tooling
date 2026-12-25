@@ -1,5 +1,11 @@
 # @stll/time
 
+## 0.5.3
+
+### Patch Changes
+
+- [#342](https://github.com/stella/tooling/pull/342) [`bf134d9`](https://github.com/stella/tooling/commit/bf134d9e1f3597d85d4e70038ade2ea9468e1d38) Thanks [@jan-kubica](https://github.com/jan-kubica)! - Expose the typed Bun entry to Bun AOT consumers.
+
 ## 0.5.2
 
 ### Patch Changes
