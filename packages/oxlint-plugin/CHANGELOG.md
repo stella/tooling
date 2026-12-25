@@ -1,5 +1,11 @@
 # @stll/oxlint-plugin
 
+## 0.10.1
+
+### Patch Changes
+
+- [#343](https://github.com/stella/tooling/pull/343) [`ee1f359`](https://github.com/stella/tooling/commit/ee1f35999f912e71bafb2d8489dc7102580441c7) Thanks [@jan-kubica](https://github.com/jan-kubica)! - Refresh the parser and validate Vite 8.4.4 consumer configurations.
+
 ## 0.10.0
 
 ### Minor Changes
