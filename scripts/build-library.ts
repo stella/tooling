@@ -82,5 +82,5 @@ for (const format of ["esm", "cjs"] as const) {
 
 if (manifest === time) {
   // Bun can omit typed bundles while still emitting JS and declarations.
-  accessSync(time.exports["."].bun.aot);
+  accessSync(time.exports["."].aot);
 }
