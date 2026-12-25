@@ -861,7 +861,7 @@ so differing values fail; move the published entry into the source manifest.
 including `engines`, are rejected. Real npm and pnpm pack tests compare the
 modeled contract with each tarball manifest.
 
-The Vite adapter supports versions 8.3.5, 8.3.7, 8.4.1, 8.4.2 and 8.4.3.
+The Vite adapter supports versions 8.3.5, 8.3.7, 8.4.1, 8.4.2, 8.4.3 and 8.4.4.
 The Nuxt adapter supports @nuxt/module-builder 1.0.3 with unbuild 3.6.1 and
 mkdist 2.4.1. Both use the installed configuration loader to record final
 transform targets, including separate Nuxt module and runtime entries.

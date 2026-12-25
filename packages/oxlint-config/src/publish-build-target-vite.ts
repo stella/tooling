@@ -11,6 +11,7 @@ export const supportedViteVersions = [
   "8.4.1",
   "8.4.2",
   "8.4.3",
+  "8.4.4",
 ];
 const record = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);

@@ -62,7 +62,7 @@
   },
   "devDependencies": {
     "@stll/typescript-config": "workspace:*",
-    "fast-check": "4.11.0"
+    "fast-check": "4.11.1"
   },
   "engines": {
     "node": "^20.19.0 || >=22.12.0"
