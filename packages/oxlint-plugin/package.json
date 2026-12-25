@@ -254,7 +254,7 @@
     "typecheck": "bun check -i --no-pretty --all --project=tsconfig.json"
   },
   "dependencies": {
-    "oxc-parser": "0.162.0"
+    "oxc-parser": "0.163.0"
   },
   "devDependencies": {
     "@oxlint/plugins": "1.93.0",
