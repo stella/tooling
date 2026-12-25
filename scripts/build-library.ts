@@ -1,4 +1,4 @@
-import { readFileSync, rmSync } from "node:fs";
+import { accessSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 
 import config from "../packages/oxlint-config/package.json";
@@ -55,7 +55,10 @@ for (const format of ["esm", "cjs"] as const) {
     packages: "external",
     target: "node",
     sourcemap: "linked",
-    splitting: esm,
+    // A runtime loads only one of the time entries, so they share no state. A
+    // shared chunk redeclares their branded type, and Bun then omits the AOT
+    // source.
+    splitting: esm && manifest !== time,
     dts: true,
     naming: {
       entry: esm ? "[name].mjs" : "[name].cjs",
@@ -75,4 +78,9 @@ for (const format of ["esm", "cjs"] as const) {
       throw new Error(`Build path in ${output.path}`);
     }
   }
+}
+
+if (manifest === time) {
+  // Bun can omit typed bundles while still emitting JS and declarations.
+  accessSync(time.exports["."].bun.aot);
 }
