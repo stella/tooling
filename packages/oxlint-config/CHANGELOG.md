@@ -1,5 +1,11 @@
 # @stll/oxlint-config
 
+## 7.0.3
+
+### Patch Changes
+
+- [#349](https://github.com/stella/tooling/pull/349) [`3c63adc`](https://github.com/stella/tooling/commit/3c63adc6ad1506502891fa297d56320c3a0dc395) Thanks [@jan-kubica](https://github.com/jan-kubica)! - The shared toolchain pins lefthook 2.3.3, and `oxlint` and `@oxlint/plugins` 1.98.0, and consumer checks run and support pnpm 12.30.1.
+
 ## 7.0.2
 
 ### Patch Changes
