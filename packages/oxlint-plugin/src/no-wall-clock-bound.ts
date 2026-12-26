@@ -76,6 +76,7 @@ import {
 } from "./trusted-names.ts";
 import {
   type AstNode,
+  FUNCTION_NODE_TYPES,
   getPropertyName,
   isAstNode,
   isIdentifierReference,
@@ -670,16 +671,10 @@ const TIMER_MODULES = new Set([
   "@stll/test-kit",
 ]);
 const TIMER_HELPERS = new Set(["delay", "setTimeout", "sleep"]);
-const FUNCTION_TYPES = new Set([
-  "ArrowFunctionExpression",
-  "FunctionDeclaration",
-  "FunctionExpression",
-]);
-
 const enclosingFunction = (node: unknown): unknown => {
   let current = isAstNode(node) ? node.parent : null;
   while (isAstNode(current)) {
-    if (FUNCTION_TYPES.has(current.type)) {
+    if (FUNCTION_NODE_TYPES.has(current.type)) {
       return current;
     }
     current = current.parent;

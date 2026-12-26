@@ -123,6 +123,7 @@ import {
   type TrustedReference as ResolvedReference,
 } from "./trusted-names.ts";
 import {
+  FUNCTION_NODE_TYPES,
   getPropertyName,
   isAstNode,
   isIdentifier,
@@ -382,12 +383,6 @@ const DISABLE_MODIFIERS: ReadonlySet<string> = new Set(
 );
 const EACH_MODIFIER = "each";
 
-const FUNCTION_TYPES = new Set([
-  "ArrowFunctionExpression",
-  "FunctionDeclaration",
-  "FunctionExpression",
-]);
-
 // Comments that configure tooling rather than explain anything. The fixture
 // harness (scripts/check-oxlint-fixture-counts.ts) rewrites disable directives
 // into `fixture-expect` markers, which are directives too.
@@ -631,7 +626,7 @@ const enclosingBlock = (node: AstNode): EnclosingBlock => {
     const parent = current.parent;
     if (
       isAstNode(parent) &&
-      (FUNCTION_TYPES.has(parent.type) || parent.type === "Program")
+      (FUNCTION_NODE_TYPES.has(parent.type) || parent.type === "Program")
     ) {
       return { node: parent, conditional: false };
     }
@@ -1152,7 +1147,7 @@ const callReceivingFunction = (fn: AstNode): AstNode | null => {
 const containingFunction = (node: AstNode): AstNode | null => {
   let current: unknown = node.parent;
   while (isAstNode(current)) {
-    if (FUNCTION_TYPES.has(current.type)) {
+    if (FUNCTION_NODE_TYPES.has(current.type)) {
       return current;
     }
     current = current.parent;
@@ -1260,7 +1255,7 @@ const enclosingTestCallback = (
 // function.
 const inFinally = (node: AstNode): boolean => {
   let current: unknown = node;
-  while (isAstNode(current) && !FUNCTION_TYPES.has(current.type)) {
+  while (isAstNode(current) && !FUNCTION_NODE_TYPES.has(current.type)) {
     const parent: unknown = current.parent;
     if (
       isAstNode(parent) &&
@@ -1336,7 +1331,7 @@ const enclosingTestScopes = (
       scopes.push(current);
       break;
     }
-    if (FUNCTION_TYPES.has(current.type)) {
+    if (FUNCTION_NODE_TYPES.has(current.type)) {
       const call = callReceivingFunction(current);
       if (
         call !== null &&
