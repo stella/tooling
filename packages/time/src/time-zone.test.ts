@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 import { assertProperty } from "./property-support";
 import { parseTimeZoneId } from "./time-zone";
@@ -7,8 +7,8 @@ import { parseTimeZoneId } from "./time-zone";
 const RUNTIME_ZONES = Intl.supportedValuesOf("timeZone");
 
 describe("parseTimeZoneId", () => {
-  test("reads every zone the runtime lists, case and whitespace aside", () => {
-    assertProperty(
+  test("reads every zone the runtime lists, case and whitespace aside", async () => {
+    await assertProperty(
       fc.property(
         fc.constantFrom(...RUNTIME_ZONES),
         fc.constantFrom("", " ", "\t"),

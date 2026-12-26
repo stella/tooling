@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { Temporal } from "temporal-polyfill/full";
 
 import { assertProperty } from "./property-support";
@@ -67,8 +67,8 @@ const transitionNear = (
     .getTimeZoneTransition("next")?.epochMilliseconds ?? null;
 
 describe("todayFor (properties)", () => {
-  test("is the zone's local calendar date for arbitrary instants", () => {
-    assertProperty(
+  test("is the zone's local calendar date for arbitrary instants", async () => {
+    await assertProperty(
       fc.property(zone, anyInstant, (zoneId, epochMilliseconds) => {
         const today = todayFor(
           zoneId,
@@ -81,8 +81,8 @@ describe("todayFor (properties)", () => {
     );
   }, 10_000);
 
-  test("is the zone's local calendar date around offset transitions", () => {
-    assertProperty(
+  test("is the zone's local calendar date around offset transitions", async () => {
+    await assertProperty(
       fc.property(
         zone,
         anyInstant,
@@ -101,8 +101,8 @@ describe("todayFor (properties)", () => {
     );
   }, 10_000);
 
-  test("changes exactly at local midnight, whatever the UTC day says", () => {
-    assertProperty(
+  test("changes exactly at local midnight, whatever the UTC day says", async () => {
+    await assertProperty(
       fc.property(zone, anyInstant, (zoneId, epochMilliseconds) => {
         const midnight = Temporal.Instant.fromEpochMilliseconds(
           epochMilliseconds,
