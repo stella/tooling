@@ -268,6 +268,12 @@ export const getImportLocalName = (specifier: unknown): string | null => {
   return isIdentifier(specifier.local) ? specifier.local.name : null;
 };
 
+export const FUNCTION_NODE_TYPES: ReadonlySet<string> = new Set([
+  "ArrowFunctionExpression",
+  "FunctionDeclaration",
+  "FunctionExpression",
+]);
+
 // An Identifier the parser emitted as a value reference (it carries a range,
 // which synthetic name nodes do not).
 export const isIdentifierReference = (

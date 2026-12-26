@@ -12,6 +12,8 @@
 // nothing is unknown and no call arguments are pre-bound.
 // src/trusted-names.test.ts keeps every other name read out of the rules.
 
+import type { ESTree } from "@oxlint/plugins";
+
 import {
   getPropertyName,
   isAstNode,
@@ -68,6 +70,19 @@ const GLOBAL_OBJECTS: ReadonlySet<string> = new Set([
   "window",
   "self",
 ]);
+
+/** Whether `identifier` names a binding declared outside its own function. */
+export const isBoundOutsideFunction = (
+  context: ScopeContext,
+  identifier: ESTree.IdentifierReference,
+): boolean => {
+  const binding = resolveVariable(context, identifier);
+  return (
+    binding !== null &&
+    binding.scope.variableScope !==
+      context.sourceCode.getScope(identifier).variableScope
+  );
+};
 
 export const REFERENCE_ROOT = { global: "global", import: "import" } as const;
 

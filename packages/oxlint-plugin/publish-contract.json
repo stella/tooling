@@ -191,6 +191,18 @@
         },
         "default": "./dist/no-object-shape-mutation.mjs"
       },
+      "./require-finally-flag-reset": {
+        "bun": "./dist/require-finally-flag-reset.mjs",
+        "import": {
+          "types": "./dist/require-finally-flag-reset.d.mts",
+          "default": "./dist/require-finally-flag-reset.mjs"
+        },
+        "require": {
+          "types": "./dist/require-finally-flag-reset.d.cts",
+          "default": "./dist/require-finally-flag-reset.cjs"
+        },
+        "default": "./dist/require-finally-flag-reset.mjs"
+      },
       "./no-vacuous-throw-assertion": {
         "bun": "./dist/no-vacuous-throw-assertion.mjs",
         "import": {

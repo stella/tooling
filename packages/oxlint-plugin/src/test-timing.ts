@@ -155,6 +155,7 @@ import {
 } from "./trusted-names.ts";
 import {
   EXPRESSION_WRAPPER_TYPES,
+  FUNCTION_NODE_TYPES,
   getPropertyName,
   isAstNode,
   isIdentifier,
@@ -398,14 +399,8 @@ const sourceComments = (context: CommentSource): readonly SourceComment[] =>
 
 // --- Local bindings ----------------------------------------------------------
 
-const FUNCTION_TYPES: ReadonlySet<string> = new Set([
-  "ArrowFunctionExpression",
-  "FunctionDeclaration",
-  "FunctionExpression",
-]);
-
 const isFunctionNode = (node: unknown): node is AstNode =>
-  isAstNode(node) && FUNCTION_TYPES.has(node.type);
+  isAstNode(node) && FUNCTION_NODE_TYPES.has(node.type);
 
 // The name a local binding or a statement label is written under, to match a
 // loop counter with its updates and a labelled `break` with its label. It
@@ -531,7 +526,7 @@ const ownNodes = (root: unknown): AstNode[] => {
       continue;
     }
     out.push(current);
-    if (current !== root && FUNCTION_TYPES.has(current.type)) {
+    if (current !== root && FUNCTION_NODE_TYPES.has(current.type)) {
       continue;
     }
     for (const [key, value] of Object.entries(current)) {
@@ -690,7 +685,7 @@ const discardsResult = (call: AstNode): boolean => {
 // reported, so the wait is reported once, at the promise.
 const inScheduledPromise = (context: ScopeContext, call: AstNode): boolean => {
   let fn = call.parent;
-  while (isAstNode(fn) && !FUNCTION_TYPES.has(fn.type)) {
+  while (isAstNode(fn) && !FUNCTION_NODE_TYPES.has(fn.type)) {
     fn = fn.parent;
   }
   const promise = isAstNode(fn) ? fn.parent : null;

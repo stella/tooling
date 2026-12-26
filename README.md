@@ -609,6 +609,11 @@ ones, and no module mocks of the repository's own modules), with
 `testStatePluginSpecifiers`, are scoped the same way.
 `@stll/test-kit` provides the replacements those rules point to.
 
+`flagResetRules`, with `flagResetPluginSpecifiers`, reports a flag raised before
+work and lowered after it outside a `finally`: a throw in between leaves it
+raised. An existing codebase can list the rule in
+`settings.stll.changedLines.rules` first.
+
 When using `no-unsafe-inner-html`, disable the blanket `react/no-danger` rule.
 Its default `sanitizerPolicy: "allowlist"` permits static HTML and calls whose
 names match the shared HTML sanitizer allowlist. Set

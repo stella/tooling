@@ -157,6 +157,19 @@ export const testStateRules: {
   "no-internal-module-mock/no-internal-module-mock": "error",
 };
 
+export const requireFinallyFlagResetPluginSpecifier =
+  "@stll/oxlint-plugin/require-finally-flag-reset";
+
+export const flagResetPluginSpecifiers: string[] = [
+  requireFinallyFlagResetPluginSpecifier,
+];
+
+export const flagResetRules: {
+  "require-finally-flag-reset/require-finally-flag-reset": "error";
+} = {
+  "require-finally-flag-reset/require-finally-flag-reset": "error",
+};
+
 export const noObjectShapeMutationPluginSpecifier =
   "@stll/oxlint-plugin/no-object-shape-mutation";
 
