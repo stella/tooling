@@ -148,7 +148,9 @@ export const resolveInstalledManagerNodeEntry = async ({
   let nodeSelector = selector;
   if (name === "pnpm" && selector === "pnpm") {
     if (
-      !["12.15.0", "12.18.0"].some((version) => manifest["version"] === version)
+      !["12.15.0", "12.18.0", "12.30.1"].some(
+        (version) => manifest["version"] === version,
+      )
     )
       throw new Error(
         "Unsupported native pnpm entry; verify its Node launcher contract",

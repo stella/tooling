@@ -269,7 +269,7 @@
     "oxc-parser": "0.163.0"
   },
   "devDependencies": {
-    "@oxlint/plugins": "1.93.0",
+    "@oxlint/plugins": "1.98.0",
     "@stll/typescript-config": "workspace:*",
     "@types/node": "26.6.12"
   },

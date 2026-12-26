@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 import {
   addDays,
@@ -70,8 +70,8 @@ const dayShift = fc.oneof(
 );
 
 describe("calendar dates (properties)", () => {
-  test("accepts exactly the real Gregorian days in four-digit form", () => {
-    fc.assert(
+  test("accepts exactly the real Gregorian days in four-digit form", async () => {
+    await fc.assert(
       fc.property(dateParts, (parts) => {
         for (const candidate of [
           parts,
@@ -96,8 +96,8 @@ describe("calendar dates (properties)", () => {
     );
   }, 5000);
 
-  test("successful parsing implies ISO shape and an unchanged round trip", () => {
-    fc.assert(
+  test("successful parsing implies ISO shape and an unchanged round trip", async () => {
+    await fc.assert(
       fc.property(dateInput, (value) => {
         const parsed = parsePlainDate(value);
         if (parsed !== null) {
@@ -114,8 +114,8 @@ describe("calendar dates (properties)", () => {
     );
   }, 5000);
 
-  test("local adaptation preserves the calendar day across timezones", () => {
-    fc.assert(
+  test("local adaptation preserves the calendar day across timezones", async () => {
+    await fc.assert(
       fc.property(modernDay, (parts) => {
         for (const zone of ZONES) {
           process.env.TZ = zone;
@@ -138,8 +138,8 @@ describe("calendar dates (properties)", () => {
 });
 
 describe("calendar arithmetic (properties)", () => {
-  test("inverts day shifts at local noon across DST and leap years", () => {
-    fc.assert(
+  test("inverts day shifts at local noon across DST and leap years", async () => {
+    await fc.assert(
       fc.property(modernDay, dayShift, (parts, shift) => {
         for (const zone of ZONES) {
           process.env.TZ = zone;
@@ -167,8 +167,8 @@ describe("calendar arithmetic (properties)", () => {
     );
   }, 5000);
 
-  test("preserves existing local wall-clock times across seasonal transitions", () => {
-    fc.assert(
+  test("preserves existing local wall-clock times across seasonal transitions", async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 1990, max: 2040 }),
         fc.integer({ min: 4, max: 23 }),

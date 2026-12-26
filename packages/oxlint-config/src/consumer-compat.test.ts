@@ -1438,6 +1438,7 @@ test("installed manager bins come from declared package metadata across versions
       ["12.9.1", "bin/pnpm.mjs"],
       ["12.15.0", "pnpm"],
       ["12.18.0", "pnpm"],
+      ["12.30.1", "pnpm"],
     ]) {
       if (version === undefined || selector === undefined)
         throw new Error("missing manager fixture");
