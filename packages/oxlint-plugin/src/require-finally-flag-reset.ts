@@ -18,13 +18,13 @@
 import type { ESTree, Plugin } from "@oxlint/plugins";
 
 import { definePlugin } from "./plugin.ts";
+import { isBoundOutsideFunction } from "./trusted-names.ts";
 import {
   FUNCTION_NODE_TYPES,
   isAstNode,
   isIdentifier,
   isIdentifierReference,
   memberPropertyName,
-  resolveVariable,
 } from "./utils.ts";
 
 const RULE_NAME = "require-finally-flag-reset";
@@ -129,12 +129,7 @@ const plugin: Plugin = definePlugin({
           if (!isIdentifierReference(target)) {
             return target.type === "MemberExpression";
           }
-          const binding = resolveVariable(context, target);
-          return (
-            binding !== null &&
-            binding.scope.variableScope !==
-              context.sourceCode.getScope(target).variableScope
-          );
+          return isBoundOutsideFunction(context, target);
         };
         /** Whether a `finally` around `list`, in the same function, lowers it. */
         const loweredAround = (list: ESTree.Node, name: string): boolean => {

@@ -50,6 +50,7 @@ const OWNER_ONLY = new Set([
 // The `./utils.ts` exports the rule may use, and why each is safe.
 const UTILS_WITHOUT_NAMES = new Set([
   "EXPRESSION_WRAPPER_TYPES",
+  "FUNCTION_NODE_TYPES",
   "isAstNode",
   "isSourceComment",
   "isStringLiteral",
