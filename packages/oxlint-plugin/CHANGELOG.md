@@ -1,5 +1,11 @@
 # @stll/oxlint-plugin
 
+## 0.11.0
+
+### Minor Changes
+
+- [#347](https://github.com/stella/tooling/pull/347) [`4285427`](https://github.com/stella/tooling/commit/4285427e404b939ef20948a49a7611518816c941) Thanks [@jan-kubica](https://github.com/jan-kubica)! - Add the `require-finally-flag-reset` plugin with `flagResetPluginSpecifiers` and `flagResetRules`. It reports a flag set to `true` and later to `false` in one statement list when a call, `new`, `await`, `yield` or `throw` comes in between, for a binding from outside the function or a property. A reset in a `finally`, work captured by `Result.try`, `Result.tryPromise` or a `catch`, state setter calls and flags local to the function are allowed.
+
 ## 0.10.1
 
 ### Patch Changes
