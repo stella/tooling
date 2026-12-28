@@ -577,7 +577,10 @@ including conditional classes. They cannot resolve class strings in variables.
 
 ```ts
 import { library } from "@stll/oxlint-config";
-import { uiOwnershipPluginSpecifiers, uiOwnershipRules } from "@stll/oxlint-plugin";
+import {
+  uiOwnershipPluginSpecifiers,
+  uiOwnershipRules,
+} from "@stll/oxlint-plugin";
 
 export default library({
   jsPlugins: uiOwnershipPluginSpecifiers,
