@@ -15,6 +15,8 @@ import {
   testReliabilityRules,
   testStatePluginSpecifiers,
   testTimingPluginSpecifiers,
+  uiOwnershipPluginSpecifiers,
+  uiOwnershipRules,
 } from "./packages/oxlint-plugin/src/index";
 
 const TEST_TIMING_FIXTURES =
@@ -46,8 +48,13 @@ export default library({
     ...testReliabilityPluginSpecifiers,
     ...testTimingPluginSpecifiers,
     ...testStatePluginSpecifiers,
+    ...uiOwnershipPluginSpecifiers,
   ],
   overrides: [
+    {
+      files: ["packages/oxlint-plugin/fixtures/ui-ownership/*.fixture.tsx"],
+      rules: uiOwnershipRules,
+    },
     {
       files: ["**/*.{test,spec}.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"],
       rules: bunTestRules,
