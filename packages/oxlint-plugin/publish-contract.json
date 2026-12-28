@@ -239,6 +239,66 @@
         },
         "default": "./dist/no-dropped-fake-timers.mjs"
       },
+      "./no-css-capitals": {
+        "bun": "./dist/no-css-capitals.mjs",
+        "import": {
+          "types": "./dist/no-css-capitals.d.mts",
+          "default": "./dist/no-css-capitals.mjs"
+        },
+        "require": {
+          "types": "./dist/no-css-capitals.d.cts",
+          "default": "./dist/no-css-capitals.cjs"
+        },
+        "default": "./dist/no-css-capitals.mjs"
+      },
+      "./heading-owner": {
+        "bun": "./dist/heading-owner.mjs",
+        "import": {
+          "types": "./dist/heading-owner.d.mts",
+          "default": "./dist/heading-owner.mjs"
+        },
+        "require": {
+          "types": "./dist/heading-owner.d.cts",
+          "default": "./dist/heading-owner.cjs"
+        },
+        "default": "./dist/heading-owner.mjs"
+      },
+      "./dotted-detail-owner": {
+        "bun": "./dist/dotted-detail-owner.mjs",
+        "import": {
+          "types": "./dist/dotted-detail-owner.d.mts",
+          "default": "./dist/dotted-detail-owner.mjs"
+        },
+        "require": {
+          "types": "./dist/dotted-detail-owner.d.cts",
+          "default": "./dist/dotted-detail-owner.cjs"
+        },
+        "default": "./dist/dotted-detail-owner.mjs"
+      },
+      "./no-decorative-heading-accent": {
+        "bun": "./dist/no-decorative-heading-accent.mjs",
+        "import": {
+          "types": "./dist/no-decorative-heading-accent.d.mts",
+          "default": "./dist/no-decorative-heading-accent.mjs"
+        },
+        "require": {
+          "types": "./dist/no-decorative-heading-accent.d.cts",
+          "default": "./dist/no-decorative-heading-accent.cjs"
+        },
+        "default": "./dist/no-decorative-heading-accent.mjs"
+      },
+      "./plain-button-placement-only": {
+        "bun": "./dist/plain-button-placement-only.mjs",
+        "import": {
+          "types": "./dist/plain-button-placement-only.d.mts",
+          "default": "./dist/plain-button-placement-only.mjs"
+        },
+        "require": {
+          "types": "./dist/plain-button-placement-only.d.cts",
+          "default": "./dist/plain-button-placement-only.cjs"
+        },
+        "default": "./dist/plain-button-placement-only.mjs"
+      },
       "./no-internal-module-mock": {
         "bun": "./dist/no-internal-module-mock.mjs",
         "import": {

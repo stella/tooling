@@ -170,6 +170,33 @@ export const flagResetRules: {
   "require-finally-flag-reset/require-finally-flag-reset": "error",
 };
 
+export const headingOwnerPluginSpecifier = "@stll/oxlint-plugin/heading-owner";
+export const dottedDetailOwnerPluginSpecifier =
+  "@stll/oxlint-plugin/dotted-detail-owner";
+export const noDecorativeHeadingAccentPluginSpecifier =
+  "@stll/oxlint-plugin/no-decorative-heading-accent";
+export const plainButtonPlacementOnlyPluginSpecifier =
+  "@stll/oxlint-plugin/plain-button-placement-only";
+
+export const noCssCapitalsPluginSpecifier =
+  "@stll/oxlint-plugin/no-css-capitals";
+
+export const uiOwnershipPluginSpecifiers: string[] = [
+  noCssCapitalsPluginSpecifier,
+  headingOwnerPluginSpecifier,
+  dottedDetailOwnerPluginSpecifier,
+  noDecorativeHeadingAccentPluginSpecifier,
+  plainButtonPlacementOnlyPluginSpecifier,
+];
+
+export const uiOwnershipRules = {
+  "no-css-capitals/no-css-capitals": "error",
+  "heading-owner/heading-owner": "error",
+  "dotted-detail-owner/dotted-detail-owner": "error",
+  "no-decorative-heading-accent/no-decorative-heading-accent": "error",
+  "plain-button-placement-only/plain-button-placement-only": "error",
+} as const;
+
 export const noObjectShapeMutationPluginSpecifier =
   "@stll/oxlint-plugin/no-object-shape-mutation";
 

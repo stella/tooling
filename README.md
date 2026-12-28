@@ -570,6 +570,40 @@ export default library({
 });
 ```
 
+Use `uiOwnershipPluginSpecifiers` and `uiOwnershipRules` for screens built from
+the design system. Scope them to consumers so the components that draw these
+styles can keep defining them. The rules inspect literal utilities and JSX,
+including conditional classes. They cannot resolve class strings in variables.
+
+```ts
+import { library } from "@stll/oxlint-config";
+import {
+  uiOwnershipPluginSpecifiers,
+  uiOwnershipRules,
+} from "@stll/oxlint-plugin";
+
+export default library({
+  jsPlugins: uiOwnershipPluginSpecifiers,
+  overrides: [{ files: ["src/screens/**/*.tsx"], rules: uiOwnershipRules }],
+});
+```
+
+- `no-css-capitals` preserves the case of labels. It can remove redundant
+  uppercase utilities and their matching letter spacing.
+- `heading-owner` leaves size and weight to `Heading`.
+- `no-decorative-heading-accent` keeps titles visually consistent and allows
+  fragments with independent meaning, links and counters.
+- `dotted-detail-owner` reserves dotted underlines for detail affordances.
+- `plain-button-placement-only` lets callers place a plain button while its
+  content determines how it looks.
+
+Each check is also available on its own by rule name as a plugin subpath.
+The default export uses the shared baseline and changed-line policy. A
+configuration with its own rollout policy can instead import `ruleMeta` and
+`createVisitors(context, shouldCheck)` from the same subpath. The optional
+predicate receives the node that would carry the diagnostic and controls both
+the report and any suggested fix.
+
 For TanStack Router + React Query applications, add the route-query guards to
 prevent cache misses and render-fetch waterfalls during navigation:
 
