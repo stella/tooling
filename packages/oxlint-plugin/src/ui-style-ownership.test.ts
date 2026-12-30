@@ -497,6 +497,30 @@ describe("UI style rules under Bun lint (baseline, options, fail-without-rule)",
         ].join("\n"),
       );
       expect(o1o2.map((d) => d.labels?.[0]?.span?.line)).toEqual([3, 4, 5]);
+
+      // P1 + P2 + P4 + P5 (both directions) + b.tsx & c.tsx cases.
+      const p125 = lintJson(
+        "src/p125.tsx",
+        [
+          "declare const shadows: { a: string; b: string }; declare const name: string; declare const a: string; declare const b: string; declare const n: number; declare const c: string;",
+          'import { Loader as LoaderIcon } from "@stll/ui/loader";',
+          'import { Loader2Icon } from "lucide-react";',
+          "export const ok1 = <i style={{ boxShadow: `${shadows.a}, ${shadows.b}` }} />;",
+          "export const ok2 = <i style={{ boxShadow: `var(${name})` }} />;",
+          "export const ok3 = <i style={{ boxShadow: `${a} ${b}` }} />;",
+          "export const ok4 = <i style={{ boxShadow: `var(--x-${n})` }} />;",
+          "export const ok5 = <LoaderIcon />;",
+          'export const ok6 = <input title="text-[13px]" alt="backdrop-blur-md" placeholder="animate-spin" aria-label="shadow-[0_1px_black]" data-class="ease-[steps(4)]" />;',
+          "export const hit1 = <i style={{ boxShadow: `0 1px ${c}` }} />;",
+          "export const hit2 = <i style={{ backdropFilter: `blur(${n}px)` }} />;",
+          "export const hit3 = <i style={{ boxShadow: `${a}, 0 1px red` }} />;",
+          'export const hit4 = <i style={{ boxShadow: "\\n 0 2px 4px black\\n", backdropFilter: "\\n blur(8px)\\n" }} />;',
+          "export const hit5 = <Loader2Icon />;",
+        ].join("\n"),
+      );
+      expect(p125.map((d) => d.labels?.[0]?.span?.line)).toEqual([
+        10, 11, 12, 13, 13, 14,
+      ]);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

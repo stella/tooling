@@ -125,6 +125,7 @@ export const createVisitors = (
   shouldCheck: (node: Ranged) => boolean = () => true,
 ): VisitorWithHooks => {
   let loaderImport = DEFAULT_LOADER_IMPORT;
+  const allowedLocalNames = new Set<string>();
 
   const checkAnimateString = (node: ESTree.Node, value: string) => {
     if (!value.includes("animate-")) {
@@ -167,6 +168,7 @@ export const createVisitors = (
         "loaderImport",
       ]);
       loaderImport = readLoaderImport(raw.loaderImport);
+      allowedLocalNames.clear();
       if (isOwnerFile(context, ownerFiles)) {
         return false;
       }
@@ -178,7 +180,27 @@ export const createVisitors = (
         text.includes("Loader")
       );
     },
+    ImportDeclaration(node) {
+      if (node.importKind === "type" || node.source.value !== loaderImport) {
+        return;
+      }
+      for (const specifier of node.specifiers) {
+        if (
+          specifier.type === "ImportSpecifier" &&
+          specifier.importKind === "type"
+        ) {
+          continue;
+        }
+        allowedLocalNames.add(specifier.local.name);
+      }
+    },
     JSXOpeningElement(node) {
+      if (
+        node.name.type === "JSXIdentifier" &&
+        allowedLocalNames.has(node.name.name)
+      ) {
+        return;
+      }
       const name = jsxName(node.name);
       if (name !== null && LOADER_ICON_NAMES.has(name) && shouldCheck(node)) {
         context.report({

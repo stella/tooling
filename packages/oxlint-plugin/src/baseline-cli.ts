@@ -278,9 +278,16 @@ const baseRowsFromFile = (
       `No merge base between ${base} and HEAD. Fetch ${base} with its history (for example actions/checkout with fetch-depth: 0). (${merged.detail})`,
     );
   const mergeBase = merged.stdout.trim();
+  // Distinguish "file absent in merge-base tree" (first adoption) from a git
+  // error (which `git(...)` throws instead of silently treating as empty).
   if (
-    runGit(root, ["cat-file", "-e", `${mergeBase}:${relativeFile}`]).type !==
-    "ok"
+    git(root, [
+      "ls-tree",
+      "--name-only",
+      mergeBase,
+      "--",
+      relativeFile,
+    ]).trim() === ""
   )
     return new Map();
   const rows = parseBaselineRows({

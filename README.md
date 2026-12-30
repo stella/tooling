@@ -619,8 +619,8 @@ individual subpaths):
 Known limits of static UI style checks: CSS declarations embedded inside JS
 strings (stylesheets are Stylelint's), renamed lucide imports, `role` passed
 through a spread or function call, `cn({ hidden: "animate-pulse" })`, classes
-inside nested object spreads, and an easing curve held in a constant that is
-used elsewhere.
+inside nested object spreads, an easing curve held in a constant that is used
+elsewhere, an animation literally named like an English word (`in 200ms cubic-bezier(...)`), and a function name split across two strings (`"cubic-" + "bezier(...)"`).
 
 For repositories whose `oxlint.config.ts` uses a computed helper such as
 `library(...)` or `extends`, check baseline growth directly against the

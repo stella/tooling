@@ -41,13 +41,13 @@ const OPTIONAL_IMPORTANT = "(?:\\s*!important)?";
 /** CSS `backdrop-filter` value that is not `none` or a CSS-wide keyword. */
 export const RAW_BACKDROP_FILTER_VALUE: RegExp = new RegExp(
   `^(?!\\s*(?:${CSS_KEYWORDS})${OPTIONAL_IMPORTANT}\\s*$).+`,
-  "iu",
+  "isu",
 );
 
 /** CSS `box-shadow` value that is not `none`, a keyword, or token(s) only. */
 export const RAW_SHADOW_VALUE: RegExp = new RegExp(
   `^(?!\\s*(?:${CSS_KEYWORDS}|${VAR_TOKEN_LIST})${OPTIONAL_IMPORTANT}\\s*$).+`,
-  "iu",
+  "isu",
 );
 
 /** CSS `font-size` written as a literal `px`, `rem`, or `em` length. */
@@ -156,6 +156,7 @@ const CLASS_COMPOSERS: ReadonlySet<string> = new Set([
   "tv",
 ]);
 const CLASS_PROP = /^class$|class(?:Name|Names|es|List)$/iu;
+const NON_CLASS_JSX_ATTR = /^(?:title|alt|placeholder|aria-.+|data-.+)$/iu;
 const CLASS_CONSTANT = /class(?:_?names?|es)?$/iu;
 
 const CLASS_CARRIERS: ReadonlySet<string> = new Set([
@@ -214,9 +215,14 @@ export const classifyStringUse = (
       return { kind: "unknown" };
     }
     if (ancestor.type === "JSXAttribute") {
-      return CLASS_PROP.test(jsxName(ancestor.name) ?? "")
-        ? { kind: "class" }
-        : { kind: "unknown" };
+      const attrName = jsxName(ancestor.name) ?? "";
+      if (CLASS_PROP.test(attrName)) {
+        return { kind: "class" };
+      }
+      if (NON_CLASS_JSX_ATTR.test(attrName)) {
+        return { kind: "comparison" };
+      }
+      return { kind: "unknown" };
     }
     if (ancestor.type === "CallExpression") {
       if (
@@ -303,10 +309,36 @@ export const isProseSentence = (value: string): boolean => {
 // --- Composed style-value extraction ----------------------------------------
 
 const MAX_STYLE_COMBINATIONS = 16;
+const UNKNOWN_PART = "\uE000";
 
 type StyleValue = { text: string; hasStatic: boolean };
 
-const UNKNOWN_STYLE_VALUE: StyleValue = { text: "0", hasStatic: false };
+const UNKNOWN_STYLE_VALUE: StyleValue = {
+  text: UNKNOWN_PART,
+  hasStatic: false,
+};
+
+/**
+ * Turn unknown-part sentinels into neutral stand-ins before matching:
+ * - inside `var(...)`: part of a valid custom-property name
+ * - alone between start/end/comma/space: an allowed token (`var(--_)`)
+ * - whole value made only of placeholders/commas/spaces: empty (skip)
+ * - elsewhere (e.g. `0 1px ${c}`, `blur(${n}px)`): `"0"`
+ */
+const materializeStyleValue = (raw: string): string => {
+  const trimmed = raw.trim();
+  if (trimmed === "" || /^[\uE000,\s]+$/u.test(trimmed)) {
+    return "";
+  }
+  return trimmed
+    .replaceAll(/var\(\s*\uE000\s*\)/giu, "var(--_)")
+    .replaceAll(/var\(\s*--[^)]*\)/giu, (segment) =>
+      segment.replaceAll(UNKNOWN_PART, "0"),
+    )
+    .replaceAll(/(^|,)\s*\uE000(?=\s*(?:,|$))/gu, "$1 var(--_)")
+    .replaceAll(UNKNOWN_PART, "0")
+    .trim();
+};
 
 const combineStyleParts = (
   parts: readonly (readonly StyleValue[])[],
@@ -550,14 +582,16 @@ export const createUiStyleRule = (spec: UiStyleRuleSpec): UiStyleRuleBundle => {
         return;
       }
       const values = collectWholeStyleValues(expr);
-      if (
-        values.some(
-          (entry) =>
-            entry.hasStatic &&
-            spec.matchesStyleValue?.(entry.text, property) === true,
-        ) &&
-        shouldCheck(expr)
-      ) {
+      const hasRaw = values.some((entry) => {
+        if (!entry.hasStatic) {
+          return false;
+        }
+        const value = materializeStyleValue(entry.text);
+        return (
+          value !== "" && spec.matchesStyleValue?.(value, property) === true
+        );
+      });
+      if (hasRaw && shouldCheck(expr)) {
         context.report({
           loc: {
             start: context.sourceCode.getLocFromIndex(expr.range[0]),
