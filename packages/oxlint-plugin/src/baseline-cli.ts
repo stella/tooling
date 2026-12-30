@@ -29,12 +29,13 @@ import { readConfiguredBaseline } from "./config-baseline.ts";
 import { isRecord } from "./rule-options.ts";
 
 const USAGE =
-  "usage: stll-lint-baseline check --base <ref> [--config <path>] [--allow-increase]";
+  "usage: stll-lint-baseline check --base <ref> [--config <path> | --file <path>] [--allow-increase]";
 const LINT_TIMEOUT_MS = 600_000;
 
 type CheckArguments = {
   base: string;
   config: string | undefined;
+  file: string | undefined;
   allowIncrease: boolean;
 };
 
@@ -46,6 +47,7 @@ const parseArguments = (argv: readonly string[]): ParsedArguments => {
   if (command !== "check") throw new Error(USAGE);
   let base: string | undefined;
   let config: string | undefined;
+  let file: string | undefined;
   let allowIncrease = false;
   for (let index = 0; index < rest.length; index++) {
     const flag = rest[index];
@@ -55,7 +57,7 @@ const parseArguments = (argv: readonly string[]): ParsedArguments => {
     }
     const value = rest[index + 1];
     if (
-      (flag !== "--base" && flag !== "--config") ||
+      (flag !== "--base" && flag !== "--config" && flag !== "--file") ||
       value === undefined ||
       value === "" ||
       value.startsWith("-")
@@ -65,10 +67,12 @@ const parseArguments = (argv: readonly string[]): ParsedArguments => {
       );
     index += 1;
     if (flag === "--base") base = value;
-    else config = value;
+    else if (flag === "--config") config = value;
+    else file = value;
   }
-  if (base === undefined) throw new Error(USAGE);
-  return { type: "check", base, config, allowIncrease };
+  if (base === undefined || (config !== undefined && file !== undefined))
+    throw new Error(USAGE);
+  return { type: "check", base, config, file, allowIncrease };
 };
 
 const repositoryLint = (root: string, config: ConfigFile | undefined) => {
@@ -263,16 +267,50 @@ const probe = (
   return probes;
 };
 
+const baseRowsFromFile = (
+  root: string,
+  base: string,
+  relativeFile: string,
+): BaseRows => {
+  const merged = runGit(root, ["merge-base", base, "HEAD"]);
+  if (merged.type === "failed")
+    throw new Error(
+      `No merge base between ${base} and HEAD. Fetch ${base} with its history (for example actions/checkout with fetch-depth: 0). (${merged.detail})`,
+    );
+  const mergeBase = merged.stdout.trim();
+  if (
+    runGit(root, ["cat-file", "-e", `${mergeBase}:${relativeFile}`]).type !==
+    "ok"
+  )
+    return new Map();
+  const rows = parseBaselineRows({
+    source: `${relativeFile} at ${base}`,
+    text: git(root, ["show", `${mergeBase}:${relativeFile}`]),
+    fileExists: () => true,
+  });
+  return new Map(
+    rows.map(({ rule, file, count, reason }) => [
+      rowKey(rule, file),
+      { count, reason },
+    ]),
+  );
+};
+
 const check = ({
   base,
   config: configArgument,
+  file: fileArgument,
   allowIncrease,
 }: CheckArguments): string[] => {
   const root = git(process.cwd(), ["rev-parse", "--show-toplevel"]).trim();
+  const standalone =
+    fileArgument === undefined ? undefined : configFile(root, fileArgument);
   const config =
     configArgument === undefined ? undefined : configFile(root, configArgument);
-  const source = configuredBaseline(root, config);
-  const lint = repositoryLint(root, config);
+  const source =
+    standalone !== undefined
+      ? standalone.relative
+      : configuredBaseline(root, config);
   const absolute = path.join(root, source);
   if (!existsSync(absolute))
     throw new Error(`Lint baseline ${source} does not exist in ${root}`);
@@ -281,7 +319,10 @@ const check = ({
     text: readFileSync(absolute, "utf8"),
     fileExists: (file) => existsSync(path.join(root, file)),
   });
-  const previous = baseRows({ root, base, config });
+  const previous =
+    standalone !== undefined
+      ? baseRowsFromFile(root, base, standalone.relative)
+      : baseRows({ root, base, config });
   const failures: string[] = [];
   for (const { rule, file, count, reason } of rows) {
     const before = previous.get(rowKey(rule, file));
@@ -302,6 +343,10 @@ const check = ({
         `${rule} ${file}: the row ${change} with an unchanged reason. Say why the count rises in its reason.`,
       );
   }
+  if (standalone !== undefined) {
+    return failures;
+  }
+  const lint = repositoryLint(root, config);
   const files = [...new Set(rows.map(({ file }) => file))];
   const probes = files.length === 0 ? [] : probe(lint, files);
   for (const { rule, file, baseline } of probes)

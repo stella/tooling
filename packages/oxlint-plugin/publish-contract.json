@@ -299,6 +299,66 @@
         },
         "default": "./dist/plain-button-placement-only.mjs"
       },
+      "./no-raw-backdrop-filter": {
+        "bun": "./dist/no-raw-backdrop-filter.mjs",
+        "import": {
+          "types": "./dist/no-raw-backdrop-filter.d.mts",
+          "default": "./dist/no-raw-backdrop-filter.mjs"
+        },
+        "require": {
+          "types": "./dist/no-raw-backdrop-filter.d.cts",
+          "default": "./dist/no-raw-backdrop-filter.cjs"
+        },
+        "default": "./dist/no-raw-backdrop-filter.mjs"
+      },
+      "./no-raw-shadow": {
+        "bun": "./dist/no-raw-shadow.mjs",
+        "import": {
+          "types": "./dist/no-raw-shadow.d.mts",
+          "default": "./dist/no-raw-shadow.mjs"
+        },
+        "require": {
+          "types": "./dist/no-raw-shadow.d.cts",
+          "default": "./dist/no-raw-shadow.cjs"
+        },
+        "default": "./dist/no-raw-shadow.mjs"
+      },
+      "./text-scale": {
+        "bun": "./dist/text-scale.mjs",
+        "import": {
+          "types": "./dist/text-scale.d.mts",
+          "default": "./dist/text-scale.mjs"
+        },
+        "require": {
+          "types": "./dist/text-scale.d.cts",
+          "default": "./dist/text-scale.cjs"
+        },
+        "default": "./dist/text-scale.mjs"
+      },
+      "./no-raw-easing": {
+        "bun": "./dist/no-raw-easing.mjs",
+        "import": {
+          "types": "./dist/no-raw-easing.d.mts",
+          "default": "./dist/no-raw-easing.mjs"
+        },
+        "require": {
+          "types": "./dist/no-raw-easing.d.cts",
+          "default": "./dist/no-raw-easing.cjs"
+        },
+        "default": "./dist/no-raw-easing.mjs"
+      },
+      "./no-adhoc-loader": {
+        "bun": "./dist/no-adhoc-loader.mjs",
+        "import": {
+          "types": "./dist/no-adhoc-loader.d.mts",
+          "default": "./dist/no-adhoc-loader.mjs"
+        },
+        "require": {
+          "types": "./dist/no-adhoc-loader.d.cts",
+          "default": "./dist/no-adhoc-loader.cjs"
+        },
+        "default": "./dist/no-adhoc-loader.mjs"
+      },
       "./no-internal-module-mock": {
         "bun": "./dist/no-internal-module-mock.mjs",
         "import": {
