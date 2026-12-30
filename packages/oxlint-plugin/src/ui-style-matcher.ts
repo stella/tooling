@@ -63,9 +63,23 @@ export const RAW_EASING_VALUE: RegExp = /cubic-bezier\s*\(/iu;
 export const stripImportant = (utility: string): string =>
   utility.replace(/^!|!$/gu, "");
 
+/**
+ * Normalize a Tailwind arbitrary bracket value: underscores outside CSS custom
+ * property names (`--foo_bar`) become spaces, and `\_` unescapes to `_`.
+ */
+export const normalizeArbitraryValue = (inner: string): string =>
+  inner
+    .replaceAll(/--[a-z0-9_-]+|\\_|_/giu, (match) => {
+      if (match.startsWith("--")) {
+        return match;
+      }
+      return match === "\\_" ? "_" : " ";
+    })
+    .trim();
+
 /** Whether an arbitrary bracket inner value is only CSS custom properties. */
 export const isTokenOnlyValue = (inner: string): boolean => {
-  const cleaned = inner.replaceAll("_", " ").trim();
+  const cleaned = normalizeArbitraryValue(inner);
   return new RegExp(`^(?:${CSS_KEYWORDS}|${VAR_TOKEN_LIST})$`, "iu").test(
     cleaned,
   );

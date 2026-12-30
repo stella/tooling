@@ -59,14 +59,16 @@ describe("UI style ownership matchers", () => {
       "drop-shadow-md",
       "shadow-(--elevation-card)",
       "shadow-[var(--elevation-card)]",
+      "shadow-[var(--shadow_card)]",
       "shadow-[color:var(--shadow-color)]",
       "shadow-[color:#abc]",
       "shadow-[#123456]",
+      "shadow-[color-mix(in_oklab,var(--a)_50%,transparent)]",
       "shadow-[var(--a),var(--b)]",
       "drop-shadow-[var(--elevation-sm)]",
       "[box-shadow:none]",
       "[box-shadow:var(--elevation-card)]",
-      "[box-shadow:var(--a),_var(--b)]",
+      "[box-shadow:var(--a_b),_var(--c)]",
     ]) {
       expect(isRawShadowUtility(ok)).toBe(false);
     }
@@ -110,6 +112,7 @@ describe("UI style ownership matchers", () => {
       "ease-linear",
       "ease-(--ease-standard)",
       "ease-[var(--ease-standard)]",
+      "ease-[var(--ease_standard)]",
     ]) {
       expect(isRawEasingUtility(ok)).toBe(false);
     }
@@ -479,6 +482,21 @@ describe("UI style rules under Bun lint (baseline, options, fail-without-rule)",
         ].join("\n"),
       );
       expect(m1.map((d) => d.labels?.[0]?.span?.line)).toEqual([7, 8, 9, 10]);
+
+      // O1 + O2: underscores in custom property names stay intact; capital
+      // letters, calc(*), and !important in easing style values report while
+      // prose stays quiet.
+      const o1o2 = lintJson(
+        "src/o1o2.tsx",
+        [
+          'export const ok1 = <i className="shadow-[var(--shadow_card)] ease-[var(--ease_standard)] [box-shadow:var(--a_b),_var(--c)] shadow-[color-mix(in_oklab,var(--a)_50%,transparent)]" />;',
+          'export const ok2 = { easing: "cubic-bezier(0,0,1,1) is invalid here", transition: "Learn cubic-bezier(0,0,1,1) here" };',
+          'export const hit1 = <i style={{ animation: "fadeIn 1s cubic-bezier(0,0,1,1)" }} />;',
+          'export const hit2 = <i style={{ transition: "opacity var(--motionDuration) cubic-bezier(0,0,1,1)" }} />;',
+          'export const hit3 = <i style={{ transition: "opacity calc(var(--d) * 2) cubic-bezier(0,0,1,1) !important" }} />;',
+        ].join("\n"),
+      );
+      expect(o1o2.map((d) => d.labels?.[0]?.span?.line)).toEqual([3, 4, 5]);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

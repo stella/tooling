@@ -20,6 +20,7 @@ import type { Plugin, Rule } from "@oxlint/plugins";
 
 import {
   createUiStyleRule,
+  normalizeArbitraryValue,
   RAW_BACKDROP_FILTER_VALUE,
 } from "./ui-style-matcher.ts";
 
@@ -44,7 +45,7 @@ export const isRawBackdropFilterUtility = (baseUtility: string): boolean => {
   if (match === null) {
     return false;
   }
-  const value = (match[1] ?? "").replaceAll("_", " ").trim();
+  const value = normalizeArbitraryValue(match[1] ?? "");
   return value !== "" && RAW_BACKDROP_FILTER_VALUE.test(value);
 };
 

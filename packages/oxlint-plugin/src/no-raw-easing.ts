@@ -27,7 +27,7 @@ const RULE_NAME = "no-raw-easing";
 
 const ARBITRARY_EASE = /^ease-\[([^\]]+)\]$/u;
 const ARBITRARY_BEZIER_PROP = /^\[[^\]]*cubic-bezier\s*\(/iu;
-const CSS_EASING_CHARS = /^[a-z0-9_.,()/%+\s-]+$/u;
+const CSS_EASING_CHARS = /^[a-zA-Z0-9_.,()/%+*!\s-]+$/u;
 const EASING_PROSE_WORD =
   /(?<![a-z0-9-])(?:a|an|are|avoid|be|been|for|here|in|invalid|is|learn|not|of|on|prefer|that|the|there|this|to|use|valid|was|were|with)(?![a-z0-9-])/iu;
 

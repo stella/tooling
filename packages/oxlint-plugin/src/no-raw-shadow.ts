@@ -24,6 +24,7 @@ import type { Plugin, Rule } from "@oxlint/plugins";
 import {
   createUiStyleRule,
   isTokenOnlyValue,
+  normalizeArbitraryValue,
   RAW_SHADOW_VALUE,
 } from "./ui-style-matcher.ts";
 
@@ -32,10 +33,11 @@ const RULE_NAME = "no-raw-shadow";
 const ARBITRARY_SHADOW = /^(?:drop-|inset-)?shadow-\[([^\]]+)\]$/u;
 const ARBITRARY_BOX_SHADOW = /^\[box-shadow:([^\]]+)\]$/iu;
 
-// Colour-only shadow utilities (e.g. `shadow-[#123456]`, `shadow-[color:#abc]`)
-// set shadow colour rather than box-shadow geometry; `no-raw-colors` owns them.
+// Colour-only shadow utilities (e.g. `shadow-[#123456]`, `shadow-[color:#abc]`,
+// `shadow-[color-mix(in_oklab,var(--a)_50%,transparent)]`) set shadow colour
+// rather than box-shadow geometry; `no-raw-colors` owns them.
 const SHADOW_COLOR_ONLY =
-  /^(?:color:|#[0-9a-f]{3,8}$|(?:rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch|color-mix)\([^)]*\)$|transparent$|currentcolor$)/iu;
+  /^(?:color:|#[0-9a-f]{3,8}$|(?:rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch|color-mix)\(.+\)$|transparent$|currentcolor$)/iu;
 
 const SHADOW_STYLE_PROPERTIES: ReadonlySet<string> = new Set([
   "boxShadow",
@@ -45,15 +47,15 @@ const SHADOW_STYLE_PROPERTIES: ReadonlySet<string> = new Set([
 export const isRawShadowUtility = (baseUtility: string): boolean => {
   const shadowMatch = ARBITRARY_SHADOW.exec(baseUtility);
   if (shadowMatch !== null) {
-    const inner = (shadowMatch[1] ?? "").replaceAll("_", " ").trim();
-    if (SHADOW_COLOR_ONLY.test(inner)) {
+    const rawInner = shadowMatch[1] ?? "";
+    if (SHADOW_COLOR_ONLY.test(rawInner.trim())) {
       return false;
     }
-    return !isTokenOnlyValue(inner);
+    return !isTokenOnlyValue(rawInner);
   }
   const propMatch = ARBITRARY_BOX_SHADOW.exec(baseUtility);
   if (propMatch !== null) {
-    const value = (propMatch[1] ?? "").replaceAll("_", " ").trim();
+    const value = normalizeArbitraryValue(propMatch[1] ?? "");
     return value !== "" && RAW_SHADOW_VALUE.test(value);
   }
   return false;
