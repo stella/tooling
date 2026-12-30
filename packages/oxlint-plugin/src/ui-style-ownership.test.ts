@@ -4,6 +4,10 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
+import {
+  uiStyleOwnershipPluginSpecifiers,
+  uiStyleOwnershipRules,
+} from "./index.ts";
 import { isAdhocLoaderUtility } from "./no-adhoc-loader.ts";
 import { isRawBackdropFilterUtility } from "./no-raw-backdrop-filter.ts";
 import { isRawEasingUtility } from "./no-raw-easing.ts";
@@ -181,6 +185,16 @@ describe("UI style rules under Bun lint (baseline, options, fail-without-rule)",
   };
 
   test("each rule fails on rejected code, passes when disabled, respects ownerFiles and baseline rows", () => {
+    const exercisedRuleIds = new Set(CASES.map((c) => `${c.rule}/${c.rule}`));
+    const declaredRuleIds = new Set(Object.keys(uiStyleOwnershipRules));
+    expect(exercisedRuleIds).toEqual(declaredRuleIds);
+
+    const exercisedSpecifiers = new Set(
+      CASES.map((c) => `@stll/oxlint-plugin/${c.rule}`),
+    );
+    const declaredSpecifiers = new Set(uiStyleOwnershipPluginSpecifiers);
+    expect(exercisedSpecifiers).toEqual(declaredSpecifiers);
+
     const root = mkdtempSync(path.join(tmpdir(), "ui-style-rules-"));
     try {
       const init = spawnSync("git", ["init", "-q", "-b", "main"], {
@@ -309,13 +323,8 @@ describe("UI style rules under Bun lint (baseline, options, fail-without-rule)",
       expect(init.status).toBe(0);
       mkdirSync(path.join(root, "src"), { recursive: true });
 
-      const allRules = [
-        "no-raw-backdrop-filter",
-        "no-raw-shadow",
-        "text-scale",
-        "no-raw-easing",
-        "no-adhoc-loader",
-      ] as const;
+      const allRuleIds = Object.keys(uiStyleOwnershipRules);
+      const allRules = allRuleIds.map((id) => id.split("/")[0] ?? id);
 
       const lintJson = (fileRel: string, content: string) => {
         writeFileSync(path.join(root, fileRel), content);
@@ -323,9 +332,7 @@ describe("UI style rules under Bun lint (baseline, options, fail-without-rule)",
           path.join(root, "oxlint.config.json"),
           JSON.stringify({
             jsPlugins: allRules.map((r) => path.join(PACKAGE_SRC, `${r}.ts`)),
-            rules: Object.fromEntries(
-              allRules.map((r) => [`${r}/${r}`, "error"]),
-            ),
+            rules: uiStyleOwnershipRules,
           }),
         );
         const res = spawnSync(
