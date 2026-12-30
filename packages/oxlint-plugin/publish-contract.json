@@ -3,7 +3,10 @@
     "node": "^20.19.0 || >=22.12.0"
   },
   "peerDependencies": {
-    "@oxlint/plugins": ">=1.93.0 <2"
+    "@astrojs/compiler-rs": ">=0.6.0 <1",
+    "@oxlint/plugins": ">=1.93.0 <2",
+    "@vue/compiler-sfc": ">=3.5.0 <4",
+    "stylelint": ">=16 <19"
   },
   "target": {
     "type": "javascript",
@@ -358,6 +361,54 @@
           "default": "./dist/no-adhoc-loader.cjs"
         },
         "default": "./dist/no-adhoc-loader.mjs"
+      },
+      "./stylelint-ui-styles": {
+        "bun": "./dist/stylelint-ui-styles.mjs",
+        "import": {
+          "types": "./dist/stylelint-ui-styles.d.mts",
+          "default": "./dist/stylelint-ui-styles.mjs"
+        },
+        "require": {
+          "types": "./dist/stylelint-ui-styles.d.cts",
+          "default": "./dist/stylelint-ui-styles.cjs"
+        },
+        "default": "./dist/stylelint-ui-styles.mjs"
+      },
+      "./template-classes": {
+        "bun": "./dist/template-classes.mjs",
+        "import": {
+          "types": "./dist/template-classes.d.mts",
+          "default": "./dist/template-classes.mjs"
+        },
+        "require": {
+          "types": "./dist/template-classes.d.cts",
+          "default": "./dist/template-classes.cjs"
+        },
+        "default": "./dist/template-classes.mjs"
+      },
+      "./template-classes/astro": {
+        "bun": "./dist/template-classes-astro.mjs",
+        "import": {
+          "types": "./dist/template-classes-astro.d.mts",
+          "default": "./dist/template-classes-astro.mjs"
+        },
+        "require": {
+          "types": "./dist/template-classes-astro.d.cts",
+          "default": "./dist/template-classes-astro.cjs"
+        },
+        "default": "./dist/template-classes-astro.mjs"
+      },
+      "./template-classes/vue": {
+        "bun": "./dist/template-classes-vue.mjs",
+        "import": {
+          "types": "./dist/template-classes-vue.d.mts",
+          "default": "./dist/template-classes-vue.mjs"
+        },
+        "require": {
+          "types": "./dist/template-classes-vue.d.cts",
+          "default": "./dist/template-classes-vue.cjs"
+        },
+        "default": "./dist/template-classes-vue.mjs"
       },
       "./no-internal-module-mock": {
         "bun": "./dist/no-internal-module-mock.mjs",
