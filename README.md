@@ -633,6 +633,49 @@ on its file, and it compares the same path at the merge base, so renaming the
 baseline file treats its rows as new and requires re-adoption with
 `--allow-increase`.
 
+For CSS stylesheets checked by Stylelint, `@stll/oxlint-plugin/stylelint-ui-styles`
+exports `createUiStylesStylelintConfig({ ownerFiles, fontSize })` (rules
+`stll/no-raw-backdrop-filter`, `stll/no-raw-shadow`, `stll/text-scale`,
+`stll/no-raw-easing`) and `checkStylelintBaseline` (optional peer `stylelint`).
+With `postcss-html` as Stylelint's `customSyntax`, Stylelint also checks
+`<style>` blocks and static `style="..."` in `.vue` and `.astro` files; pass
+external Vue `<style src="...">` files to Stylelint separately. For template
+class attributes, `@stll/oxlint-plugin/template-classes/astro` (optional peer
+`@astrojs/compiler-rs`) and `@stll/oxlint-plugin/template-classes/vue`
+(optional peer `@vue/compiler-sfc`) report under `template-classes/*` and refuse
+non-CSS `<style lang="...">` blocks. Keep one baseline row file per run (separate
+from Oxlint's baseline) and guard each file with one
+`stll-lint-baseline check --base <ref> --file <baseline.json>` call:
+
+```ts
+// Template classes (swap to /vue and scanVueFiles for .vue):
+import { scanAstroFiles } from "@stll/oxlint-plugin/template-classes/astro";
+const hits = await scanAstroFiles({
+  rootDir: process.cwd(),
+  files: ["src/pages/index.astro"],
+  baselineFile: "template-baseline.json",
+});
+if (hits.length > 0) {
+  console.error(hits);
+  process.exit(1);
+}
+```
+
+```ts
+// Stylelint JSON baseline check:
+import { checkStylelintBaseline } from "@stll/oxlint-plugin/stylelint-ui-styles";
+const results = JSON.parse(await Bun.file("stylelint.json").text());
+const hits = checkStylelintBaseline({
+  rootDir: process.cwd(),
+  baselineFile: "stylelint-baseline.json",
+  results,
+});
+if (hits.length > 0) {
+  console.error(hits);
+  process.exit(1);
+}
+```
+
 Each check is also available on its own by rule name as a plugin subpath.
 The default export uses the shared baseline and changed-line policy. A
 configuration with its own rollout policy can instead import `ruleMeta` and

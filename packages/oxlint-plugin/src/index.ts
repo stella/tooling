@@ -221,6 +221,20 @@ export const uiStyleOwnershipRules = {
   "no-adhoc-loader/no-adhoc-loader": "error",
 } as const;
 
+export {
+  defaultTemplateClassChecks,
+  scanTemplateFiles,
+  scanTemplateValues,
+  type ScanTemplateFilesOptions,
+  type ScanTemplateValuesOptions,
+  type TemplateClassCheck,
+  type TemplateClassValue,
+  type TemplateFinding,
+  type TemplateParseError,
+  type TemplateParseOutput,
+  type TemplateParser,
+} from "./template-classes.ts";
+
 export const noObjectShapeMutationPluginSpecifier =
   "@stll/oxlint-plugin/no-object-shape-mutation";
 
