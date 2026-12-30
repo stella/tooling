@@ -454,6 +454,24 @@ describe("UI style rules under Bun lint (baseline, options, fail-without-rule)",
       expect(probe3.map((d) => d.labels?.[0]?.span?.line)).toEqual([
         2, 3, 4, 5, 6, 7, 8,
       ]);
+
+      // M1: per-value hasStatic so unknown branches never falsely report.
+      const m1 = lintJson(
+        "src/m1.tsx",
+        [
+          "declare const ok: boolean; declare const shadow: string | undefined; declare const props: { shadow?: string }; declare const t: string; declare const c: string; declare const n: number;",
+          'export const ok1 = <i style={{ boxShadow: ok ? "var(--x)" : undefined }} />;',
+          'export const ok2 = <i style={{ boxShadow: shadow ?? "none" }} />;',
+          'export const ok3 = <i style={{ backdropFilter: ok ? undefined : "none" }} />;',
+          'export const ok4 = <i style={{ boxShadow: ok ? "none" : props.shadow }} />;',
+          'export const ok5 = <i style={{ transition: ok ? "none" : t }} />;',
+          'export const hit1 = <i style={{ boxShadow: ok ? "0 1px red" : undefined }} />;',
+          'export const hit2 = <i style={{ boxShadow: shadow ?? "0 1px red" }} />;',
+          'export const hit3 = <i style={{ boxShadow: `0 1px ${ok ? c : "red"}` }} />;',
+          "export const hit4 = <i style={{ backdropFilter: `blur(${n}px)` }} />;",
+        ].join("\n"),
+      );
+      expect(m1.map((d) => d.labels?.[0]?.span?.line)).toEqual([7, 8, 9, 10]);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

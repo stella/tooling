@@ -290,15 +290,15 @@ export const isProseSentence = (value: string): boolean => {
 
 const MAX_STYLE_COMBINATIONS = 16;
 
-type StyleValueSet = { values: string[]; hasStatic: boolean };
+type StyleValue = { text: string; hasStatic: boolean };
 
-const combineStyleParts = (parts: readonly StyleValueSet[]): StyleValueSet => {
-  const hasStatic = parts.some((part) => part.hasStatic);
-  if (!hasStatic) {
-    return { values: [], hasStatic: false };
-  }
+const UNKNOWN_STYLE_VALUE: StyleValue = { text: "0", hasStatic: false };
+
+const combineStyleParts = (
+  parts: readonly (readonly StyleValue[])[],
+): StyleValue[] => {
   const normalized = parts.map((part) =>
-    part.values.length > 0 ? part.values : ["0"],
+    part.length > 0 ? part : [UNKNOWN_STYLE_VALUE],
   );
   let product = 1;
   for (const alts of normalized) {
@@ -308,65 +308,66 @@ const combineStyleParts = (parts: readonly StyleValueSet[]): StyleValueSet => {
     }
   }
   if (product <= MAX_STYLE_COMBINATIONS) {
-    let acc = [""];
+    let acc: StyleValue[] = [{ text: "", hasStatic: false }];
     for (const alts of normalized) {
-      const next: string[] = [];
+      const next: StyleValue[] = [];
       for (const prefix of acc) {
         for (const alt of alts) {
-          next.push(prefix + alt);
+          next.push({
+            text: prefix.text + alt.text,
+            hasStatic: prefix.hasStatic || alt.hasStatic,
+          });
         }
       }
       acc = next;
     }
-    return { values: acc, hasStatic: true };
+    return acc;
   }
   // Past the cap: keep the first alternative of each part, and also test each
   // alternative of every branching part once in place.
-  const base = normalized.map((alts) => alts.at(0) ?? "0");
-  const values: string[] = [base.join("")];
+  const base = normalized.map((alts) => alts.at(0) ?? UNKNOWN_STYLE_VALUE);
+  const join = (items: readonly StyleValue[]): StyleValue => ({
+    text: items.map((item) => item.text).join(""),
+    hasStatic: items.some((item) => item.hasStatic),
+  });
+  const values: StyleValue[] = [join(base)];
   for (const [index, alts] of normalized.entries()) {
     for (let altIndex = 1; altIndex < alts.length; altIndex += 1) {
       const copy = [...base];
-      copy[index] = alts[altIndex] ?? "0";
-      values.push(copy.join(""));
+      copy[index] = alts[altIndex] ?? UNKNOWN_STYLE_VALUE;
+      values.push(join(copy));
     }
   }
-  return { values, hasStatic: true };
+  return values;
 };
 
-const collectWholeStyleValues = (node: unknown): StyleValueSet => {
+const collectWholeStyleValues = (node: unknown): StyleValue[] => {
   const expr = unwrapExpression(node);
   if (!isAstNode(expr)) {
-    return { values: ["0"], hasStatic: false };
+    return [UNKNOWN_STYLE_VALUE];
   }
   if (isStringLiteral(expr)) {
-    return { values: [expr.value], hasStatic: expr.value.trim() !== "" };
+    return [{ text: expr.value, hasStatic: expr.value.trim() !== "" }];
   }
   if (expr.type === "ConditionalExpression") {
-    const consequent = collectWholeStyleValues(expr.consequent);
-    const alternate = collectWholeStyleValues(expr.alternate);
-    return {
-      values: [...consequent.values, ...alternate.values],
-      hasStatic: consequent.hasStatic || alternate.hasStatic,
-    };
+    return [
+      ...collectWholeStyleValues(expr.consequent),
+      ...collectWholeStyleValues(expr.alternate),
+    ];
   }
   if (expr.type === "LogicalExpression") {
     const right = collectWholeStyleValues(expr.right);
     if (expr.operator === "&&") {
       return right;
     }
-    const left = collectWholeStyleValues(expr.left);
-    return {
-      values: [...left.values, ...right.values],
-      hasStatic: left.hasStatic || right.hasStatic,
-    };
+    return [...collectWholeStyleValues(expr.left), ...right];
   }
   if (
     expr.type === "TemplateLiteral" &&
     Array.isArray(expr.quasis) &&
     Array.isArray(expr.expressions)
   ) {
-    const parts: StyleValueSet[] = [];
+    const parts: StyleValue[][] = [];
     for (let index = 0; index < expr.quasis.length; index += 1) {
       const quasi = expr.quasis[index];
       if (
@@ -382,7 +383,7 @@ const collectWholeStyleValues = (node: unknown): StyleValueSet => {
         } else if (typeof raw === "string") {
           part = raw;
         }
-        parts.push({ values: [part], hasStatic: part.trim() !== "" });
+        parts.push([{ text: part, hasStatic: part.trim() !== "" }]);
       }
       if (index < expr.expressions.length) {
         parts.push(collectWholeStyleValues(expr.expressions[index]));
@@ -396,7 +397,7 @@ const collectWholeStyleValues = (node: unknown): StyleValueSet => {
       collectWholeStyleValues(expr.right),
     ]);
   }
-  return { values: ["0"], hasStatic: false };
+  return [UNKNOWN_STYLE_VALUE];
 };
 
 // --- Exact location reporting -----------------------------------------------
@@ -534,10 +535,13 @@ export const createUiStyleRule = (spec: UiStyleRuleSpec): UiStyleRuleBundle => {
       if (spec.matchesStyleValue === undefined || !isAstNode(expr)) {
         return;
       }
-      const { values, hasStatic } = collectWholeStyleValues(expr);
+      const values = collectWholeStyleValues(expr);
       if (
-        hasStatic &&
-        values.some((value) => spec.matchesStyleValue?.(value, property)) &&
+        values.some(
+          (entry) =>
+            entry.hasStatic &&
+            spec.matchesStyleValue?.(entry.text, property) === true,
+        ) &&
         shouldCheck(expr)
       ) {
         context.report({
