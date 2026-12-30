@@ -473,4 +473,49 @@ describe("Astro and Vue compiler-backed template scanners", () => {
       rmSync(root, { recursive: true, force: true });
     }
   });
+
+  test("collects noncomputed identifier and shorthand object keys in Astro and Vue, skipping computed identifiers", async () => {
+    const uppercaseCheck: TemplateClassCheck = {
+      rule: "local/no-uppercase",
+      matchesUtility: (token) => token === "uppercase",
+    };
+
+    const astroSource = [
+      "<div class:list={{ uppercase: active }} />",
+      "<div class:list={{ uppercase }} />",
+      "<div class:list={{ [uppercase]: active }} />",
+    ].join("\n");
+    const astroParsed = await parseAstroTemplate(astroSource);
+    const astroFindings = scanTemplateValues({
+      file: "src/ObjKeys.astro",
+      source: astroSource,
+      values: astroParsed.values,
+      parseErrors: astroParsed.errors,
+      checks: [uppercaseCheck],
+    });
+    expect(astroFindings.map((f) => [f.line, f.rule, f.text])).toEqual([
+      [1, "local/no-uppercase", "uppercase"],
+      [2, "local/no-uppercase", "uppercase"],
+    ]);
+
+    const vueSource = [
+      "<template>",
+      '  <div :class="{ uppercase: active }"></div>',
+      '  <div :class="{ uppercase }"></div>',
+      '  <div :class="{ [uppercase]: active }"></div>',
+      "</template>",
+    ].join("\n");
+    const vueParsed = await parseVueTemplate(vueSource, "src/ObjKeys.vue");
+    const vueFindings = scanTemplateValues({
+      file: "src/ObjKeys.vue",
+      source: vueSource,
+      values: vueParsed.values,
+      parseErrors: vueParsed.errors,
+      checks: [uppercaseCheck],
+    });
+    expect(vueFindings.map((f) => [f.line, f.rule, f.text])).toEqual([
+      [2, "local/no-uppercase", "uppercase"],
+      [3, "local/no-uppercase", "uppercase"],
+    ]);
+  });
 });

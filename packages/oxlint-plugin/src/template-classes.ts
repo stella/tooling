@@ -259,6 +259,23 @@ const collectExpressionStrings = (
     return;
   }
   if (type === "Property") {
+    const key =
+      record.key !== null && typeof record.key === "object"
+        ? (record.key as Record<string, unknown>)
+        : null;
+    if (
+      record.computed !== true &&
+      key?.type === "Identifier" &&
+      typeof key.name === "string"
+    ) {
+      const start = typeof key.start === "number" ? key.start : 0;
+      // Subtract 1 for the wrapper `(` added around the expression.
+      out.push({
+        offset: baseOffset + Math.max(start - 1, 0),
+        text: key.name,
+      });
+      return;
+    }
     collectExpressionStrings(record.key, baseOffset, out);
     return;
   }
