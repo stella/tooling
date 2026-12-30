@@ -597,6 +597,42 @@ export default library({
 - `plain-button-placement-only` lets callers place a plain button while its
   content determines how it looks.
 
+For raw style values and ad-hoc loaders, opt into
+`uiStyleOwnershipPluginSpecifiers` and `uiStyleOwnershipRules` (or pick
+individual subpaths):
+
+- `no-raw-backdrop-filter` blocks `backdrop-blur*`, `backdrop-saturate*`,
+  `[backdrop-filter:...]` and `backdropFilter` style values outside
+  `ownerFiles` (`backdrop-*-none` and `supports-[backdrop-filter]:` stay
+  allowed).
+- `no-raw-shadow` blocks arbitrary `shadow-[...]`, `drop-shadow-[...]`,
+  `[box-shadow:...]` and raw `boxShadow` values; named steps and single tokens
+  (`shadow-(--x)`, `shadow-[var(--x)]`) stay allowed.
+- `text-scale` blocks arbitrary `text-[<length>]` in `px`, `rem` or `em`;
+  colours and tokens in brackets stay allowed.
+- `no-raw-easing` blocks raw `cubic-bezier(...)` and literal `ease-[...]`
+  values; named curves and tokens stay allowed.
+- `no-adhoc-loader` blocks lucide spinner icons, `animate-spin`/`animate-pulse`
+  utilities and `role="progressbar"` outside `ownerFiles`, pointing diagnostics
+  at `loaderImport` (default `@stll/ui/loader`).
+
+Known limits of static UI style checks: CSS declarations embedded inside JS
+strings (stylesheets are Stylelint's), renamed lucide imports, `role` passed
+through a spread or function call, `cn({ hidden: "animate-pulse" })`, classes
+inside nested object spreads, an easing curve held in a constant that is used
+elsewhere, an animation literally named like an English word (`in 200ms cubic-bezier(...)`), and a function name split across two strings (`"cubic-" + "bezier(...)"`).
+
+For repositories whose `oxlint.config.ts` uses a computed helper such as
+`library(...)` or `extends`, check baseline growth directly against the
+baseline file with `stll-lint-baseline check --base <ref> --file <path>`
+(passing `--allow-increase` on the initial adoption PR that introduces a new
+baseline file, where every row already states its reason). `--file` checks
+row schema, ordering, existing files, and shrink-only counts against the merge
+base; unlike `--config`, it does not probe whether Oxlint runs each row's rule
+on its file, and it compares the same path at the merge base, so renaming the
+baseline file treats its rows as new and requires re-adoption with
+`--allow-increase`.
+
 Each check is also available on its own by rule name as a plugin subpath.
 The default export uses the shared baseline and changed-line policy. A
 configuration with its own rollout policy can instead import `ruleMeta` and

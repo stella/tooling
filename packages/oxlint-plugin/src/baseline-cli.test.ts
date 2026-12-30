@@ -381,6 +381,51 @@ describe("stll-lint-baseline check", () => {
     });
   });
 
+  test("--file checks shrink-only counts without reading an oxlint config", () => {
+    withBase(({ root, write }) => {
+      const checkFile = (file: string, ...extra: string[]) => {
+        const result = spawnSync(
+          process.execPath,
+          [CLI, "check", "--base", "main", "--file", file, ...extra],
+          { cwd: root, env: gitEnv, encoding: "utf8" },
+        );
+        return {
+          status: result.status,
+          output: result.stdout + result.stderr,
+        };
+      };
+
+      // Existing baseline file: lowering or removing a row passes; raising fails.
+      write("baseline.json", JSON.stringify([row(FOCUS_RULE, "a.test.ts", 1)]));
+      expect(checkFile("baseline.json")).toMatchObject({ status: 0 });
+      write("baseline.json", "[]");
+      expect(checkFile("baseline.json")).toMatchObject({ status: 0 });
+      write("baseline.json", JSON.stringify([row(FOCUS_RULE, "a.test.ts", 3)]));
+      expect(checkFile("baseline.json").status).toBe(1);
+      expect(checkFile("baseline.json", "--allow-increase").status).toBe(1);
+      write(
+        "baseline.json",
+        JSON.stringify([
+          row(FOCUS_RULE, "a.test.ts", 3, "Added one case during migration."),
+        ]),
+      );
+      expect(checkFile("baseline.json", "--allow-increase")).toMatchObject({
+        status: 0,
+      });
+
+      // New baseline file on the branch (first adoption): fails without
+      // --allow-increase, passes with --allow-increase (each row has a reason).
+      write(
+        "ui-baseline.json",
+        JSON.stringify([row(FOCUS_RULE, "a.test.ts", 2)]),
+      );
+      expect(checkFile("ui-baseline.json").status).toBe(1);
+      expect(checkFile("ui-baseline.json", "--allow-increase")).toMatchObject({
+        status: 0,
+      });
+    });
+  });
+
   test("usage errors name the command line", () => {
     const result = spawnSync(process.execPath, [CLI, "check"], {
       encoding: "utf8",

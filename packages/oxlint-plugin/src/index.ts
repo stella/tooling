@@ -197,6 +197,30 @@ export const uiOwnershipRules = {
   "plain-button-placement-only/plain-button-placement-only": "error",
 } as const;
 
+export const noRawBackdropFilterPluginSpecifier =
+  "@stll/oxlint-plugin/no-raw-backdrop-filter";
+export const noRawShadowPluginSpecifier = "@stll/oxlint-plugin/no-raw-shadow";
+export const textScalePluginSpecifier = "@stll/oxlint-plugin/text-scale";
+export const noRawEasingPluginSpecifier = "@stll/oxlint-plugin/no-raw-easing";
+export const noAdhocLoaderPluginSpecifier =
+  "@stll/oxlint-plugin/no-adhoc-loader";
+
+export const uiStyleOwnershipPluginSpecifiers: string[] = [
+  noRawBackdropFilterPluginSpecifier,
+  noRawShadowPluginSpecifier,
+  textScalePluginSpecifier,
+  noRawEasingPluginSpecifier,
+  noAdhocLoaderPluginSpecifier,
+];
+
+export const uiStyleOwnershipRules = {
+  "no-raw-backdrop-filter/no-raw-backdrop-filter": "error",
+  "no-raw-shadow/no-raw-shadow": "error",
+  "text-scale/text-scale": "error",
+  "no-raw-easing/no-raw-easing": "error",
+  "no-adhoc-loader/no-adhoc-loader": "error",
+} as const;
+
 export const noObjectShapeMutationPluginSpecifier =
   "@stll/oxlint-plugin/no-object-shape-mutation";
 

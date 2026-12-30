@@ -17,6 +17,7 @@ import {
   testTimingPluginSpecifiers,
   uiOwnershipPluginSpecifiers,
   uiOwnershipRules,
+  uiStyleOwnershipPluginSpecifiers,
 } from "./packages/oxlint-plugin/src/index";
 
 const TEST_TIMING_FIXTURES =
@@ -49,11 +50,88 @@ export default library({
     ...testTimingPluginSpecifiers,
     ...testStatePluginSpecifiers,
     ...uiOwnershipPluginSpecifiers,
+    ...uiStyleOwnershipPluginSpecifiers,
   ],
   overrides: [
     {
       files: ["packages/oxlint-plugin/fixtures/ui-ownership/*.fixture.tsx"],
       rules: uiOwnershipRules,
+    },
+    {
+      files: [
+        "packages/oxlint-plugin/fixtures/ui-style-ownership/no-raw-backdrop-filter*.fixture.tsx",
+      ],
+      rules: {
+        "no-raw-backdrop-filter/no-raw-backdrop-filter": [
+          "error",
+          {
+            ownerFiles: [
+              "./packages/oxlint-plugin/fixtures/ui-style-ownership/no-raw-backdrop-filter.owner.fixture.tsx",
+            ],
+          },
+        ],
+      },
+    },
+    {
+      files: [
+        "packages/oxlint-plugin/fixtures/ui-style-ownership/no-raw-shadow*.fixture.tsx",
+      ],
+      rules: {
+        "no-raw-shadow/no-raw-shadow": [
+          "error",
+          {
+            ownerFiles: [
+              "./packages/oxlint-plugin/fixtures/ui-style-ownership/no-raw-shadow.owner.fixture.tsx",
+            ],
+          },
+        ],
+      },
+    },
+    {
+      files: [
+        "packages/oxlint-plugin/fixtures/ui-style-ownership/text-scale*.fixture.tsx",
+      ],
+      rules: {
+        "text-scale/text-scale": [
+          "error",
+          {
+            ownerFiles: [
+              "./packages/oxlint-plugin/fixtures/ui-style-ownership/text-scale.owner.fixture.tsx",
+            ],
+          },
+        ],
+      },
+    },
+    {
+      files: [
+        "packages/oxlint-plugin/fixtures/ui-style-ownership/no-raw-easing*.fixture.tsx",
+      ],
+      rules: {
+        "no-raw-easing/no-raw-easing": [
+          "error",
+          {
+            ownerFiles: [
+              "./packages/oxlint-plugin/fixtures/ui-style-ownership/no-raw-easing.owner.fixture.tsx",
+            ],
+          },
+        ],
+      },
+    },
+    {
+      files: [
+        "packages/oxlint-plugin/fixtures/ui-style-ownership/no-adhoc-loader*.fixture.tsx",
+      ],
+      rules: {
+        "no-adhoc-loader/no-adhoc-loader": [
+          "error",
+          {
+            ownerFiles: [
+              "./packages/oxlint-plugin/fixtures/ui-style-ownership/no-adhoc-loader.owner.fixture.tsx",
+            ],
+            loaderImport: "@fixture/ui/loader",
+          },
+        ],
+      },
     },
     {
       files: ["**/*.{test,spec}.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"],
