@@ -1,5 +1,11 @@
 # @stll/oxlint-config
 
+## 7.0.4
+
+### Patch Changes
+
+- Synchronize shared tool pins with workspace releases.
+
 ## 7.0.3
 
 ### Patch Changes

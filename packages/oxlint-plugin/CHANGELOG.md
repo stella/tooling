@@ -1,5 +1,17 @@
 # @stll/oxlint-plugin
 
+## 0.12.0
+
+### Minor Changes
+
+- [#356](https://github.com/stella/tooling/pull/356) [`5a417c7`](https://github.com/stella/tooling/commit/5a417c78f816b54445279d7eaf2f852aaf9ef505) Thanks [@jan-kubica](https://github.com/jan-kubica)! - Add `no-thinned-neutral` (`@stll/oxlint-plugin/no-thinned-neutral`) and `template-classes/no-thinned-neutral` to reject hand-thinned shared neutral utilities (`bg-muted/*`, `bg-accent/*`, `bg-secondary/*`, `border*-border/*`, `divide-border/*`, `outline-border/*`, `ring-ring/24`), and allow `{ path, reason }` entries in UI style `ownerFiles`.
+
+- [#352](https://github.com/stella/tooling/pull/352) [`026efef`](https://github.com/stella/tooling/commit/026efefd730c663599a3a30d6ef300b766c0e635) Thanks [@jan-kubica](https://github.com/jan-kubica)! - Expose opt-in rules for label casing, heading typography, decorative heading fragments, dotted details and plain button placement. Each rule uses the same baseline and changed-line settings as the other plugins.
+
+- [#355](https://github.com/stella/tooling/pull/355) [`2069c84`](https://github.com/stella/tooling/commit/2069c847632a138cf394c1238f6fabc5820731c5) Thanks [@jan-kubica](https://github.com/jan-kubica)! - Add the `@stll/oxlint-plugin/stylelint-ui-styles` Stylelint config fragment and baseline checker (optional peer `stylelint`), and the compiler-backed `@stll/oxlint-plugin/template-classes`, `@stll/oxlint-plugin/template-classes/astro` (optional peer `@astrojs/compiler-rs`), and `@stll/oxlint-plugin/template-classes/vue` (optional peer `@vue/compiler-sfc`) template class scanners.
+
+- [#354](https://github.com/stella/tooling/pull/354) [`903458c`](https://github.com/stella/tooling/commit/903458c5e3184314d5ccb451c6bbd81357ca59d2) Thanks [@jan-kubica](https://github.com/jan-kubica)! - Add opt-in UI style ownership rules (`no-raw-backdrop-filter`, `no-raw-shadow`, `text-scale`, `no-raw-easing`, `no-adhoc-loader`). Each rule supports `ownerFiles`, baseline rows, and changed-lines scope.
+
 ## 0.11.0
 
 ### Minor Changes
