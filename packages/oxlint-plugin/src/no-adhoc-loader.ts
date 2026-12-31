@@ -30,12 +30,12 @@ import type {
 
 import { jsxName } from "./markup.ts";
 import { definePlugin } from "./plugin.ts";
-import { stringListSchema } from "./rule-options.ts";
 import {
   classifyStringUse,
   findAllMatchingUtilities,
   isOwnerFile,
   isProseSentence,
+  ownerFilesOptionSchema,
   readOwnerFiles,
   reportUtilityMatches,
 } from "./ui-style-matcher.ts";
@@ -61,7 +61,7 @@ const OPTIONS_SCHEMA: RuleOptionsSchema = [
   {
     type: "object",
     properties: {
-      ownerFiles: stringListSchema,
+      ownerFiles: ownerFilesOptionSchema,
       loaderImport: { type: "string", minLength: 1 },
     },
     additionalProperties: false,

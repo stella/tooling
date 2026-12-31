@@ -30,6 +30,7 @@ describe("Astro and Vue compiler-backed template scanners", () => {
       "<div class={`text-[13px]\\nanimate-spin`} />",
       '<div class="text-[13px] sm:text-[11px]" />',
       '<div class="ease-[steps(4)]" />',
+      '<div class="bg-muted/40" />',
       '<div class:list={[cls === "text-[13px]" && "text-sm"]} />',
       "<script>const text = 'text-transform: uppercase';</script>",
     ].join("\n");
@@ -64,6 +65,9 @@ describe("Astro and Vue compiler-backed template scanners", () => {
     expect(linesByRule.get("template-classes/no-css-capitals")).toEqual([10]);
     expect(linesByRule.get("template-classes/no-adhoc-loader")).toEqual([11]);
     expect(linesByRule.get("template-classes/no-raw-easing")).toEqual([13]);
+    expect(linesByRule.get("template-classes/no-thinned-neutral")).toEqual([
+      14,
+    ]);
   });
 
   test('Vue parser handles class, :class, HTML entities, concat, and rejects <style lang="scss">', async () => {
