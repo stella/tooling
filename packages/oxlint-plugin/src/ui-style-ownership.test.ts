@@ -134,6 +134,10 @@ describe("UI style ownership matchers", () => {
       "bg-[var(--muted)]/50",
       "bg-(--muted-subtle)/50",
       "bg-[color:var(--muted)]/2.5",
+      "bg-muted/.5",
+      "bg-muted/[.5]",
+      "bg-muted/[.5%]",
+      "border-border/[.5]",
       "bg-accent/30",
       "bg-accent/80",
       "bg-secondary/80",
@@ -697,6 +701,7 @@ describe("UI style rules under Bun lint (baseline, options, fail-without-rule)",
         "border-b-border-subtle/50",
         "ring-ring-soft/50",
         "bg-muted/2.5",
+        "bg-muted/[.5]",
         "bg-muted/(--x)",
         "bg-(--muted)/50",
         "border-[var(--border)]/50",
@@ -716,6 +721,34 @@ describe("UI style rules under Bun lint (baseline, options, fail-without-rule)",
         );
         expect(res.status).toBe(1);
       }
+
+      // no-adhoc-loader shares the reasoned ownerFiles schema.
+      writeFileSync(
+        path.join(root, "src/loader.tsx"),
+        'export const Loader = () => <span className="animate-spin" />;\n',
+      );
+      const loaderPluginPath = path.join(PACKAGE_SRC, "no-adhoc-loader.ts");
+      const loaderWithReason = runLint(
+        root,
+        {
+          jsPlugins: [loaderPluginPath],
+          rules: {
+            "no-adhoc-loader/no-adhoc-loader": [
+              "error",
+              {
+                ownerFiles: [
+                  {
+                    path: "src/loader.tsx",
+                    reason: "shared loader primitive",
+                  },
+                ],
+              },
+            ],
+          },
+        },
+        ["src/loader.tsx"],
+      );
+      expect(loaderWithReason.status).toBe(0);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

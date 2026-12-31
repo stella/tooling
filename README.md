@@ -615,6 +615,15 @@ individual subpaths):
 - `no-adhoc-loader` blocks lucide spinner icons, `animate-spin`/`animate-pulse`
   utilities and `role="progressbar"` outside `ownerFiles`, pointing diagnostics
   at `loaderImport` (default `@stll/ui/loader`).
+- `no-thinned-neutral` blocks opacity-thinned neutral utilities (`bg-muted/*`,
+  `bg-muted-subtle/*`, `bg-accent/*`, `bg-secondary/*`, `border*-border*/*`,
+  `divide-border*/*`, `outline-border*/*`, `ring-ring-soft/*`, `ring-ring/24`,
+  including decimal/variable opacities and `(--token)`/`[var(--token)]` bases)
+  outside `ownerFiles`, steering callers to `bg-muted-subtle`/`bg-muted`,
+  `border-border-subtle`/`border-border` and `ring-ring-soft`; non-neutral or
+  foreground forms such as `ring-ring/50` and `bg-muted-foreground/30` stay
+  allowed. `ownerFiles` on these rules accepts plain path strings or
+  `{ path, reason }` entries (with a non-empty `reason`).
 
 Known limits of static UI style checks: CSS declarations embedded inside JS
 strings (stylesheets are Stylelint's), renamed lucide imports, `role` passed

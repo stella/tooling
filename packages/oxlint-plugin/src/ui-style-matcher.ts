@@ -509,14 +509,16 @@ const ownerFileEntrySchema = {
   ],
 } as const;
 
+export const ownerFilesOptionSchema = {
+  type: "array",
+  items: ownerFileEntrySchema,
+} as const;
+
 const ownerFilesSchema: RuleOptionsSchema = [
   {
     type: "object",
     properties: {
-      ownerFiles: {
-        type: "array",
-        items: ownerFileEntrySchema,
-      },
+      ownerFiles: ownerFilesOptionSchema,
     },
     additionalProperties: false,
   },

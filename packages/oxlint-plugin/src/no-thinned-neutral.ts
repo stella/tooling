@@ -27,8 +27,8 @@ import { createUiStyleRule } from "./ui-style-matcher.ts";
 
 const RULE_NAME = "no-thinned-neutral";
 
-const OPACITY =
-  "(?:\\d+(?:\\.\\d+)?|\\[\\d+(?:\\.\\d+)?%?\\]|\\(--[\\w-]+\\)|\\[var\\(--[\\w-]+\\)\\])";
+const NUMBER = "(?:\\d+(?:\\.\\d+)?|\\.\\d+)";
+const OPACITY = `(?:${NUMBER}|\\[${NUMBER}%?\\]|\\(--[\\w-]+\\)|\\[var\\(--[\\w-]+\\)\\])`;
 const SURFACE_BASE =
   "(?:muted(?:-subtle)?|accent|secondary|\\(--(?:muted(?:-subtle)?|accent|secondary)\\)|\\[(?:color:)?var\\(--(?:muted(?:-subtle)?|accent|secondary)\\)\\])";
 const BORDER_BASE =

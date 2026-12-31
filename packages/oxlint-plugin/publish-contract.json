@@ -362,6 +362,18 @@
         },
         "default": "./dist/no-adhoc-loader.mjs"
       },
+      "./no-thinned-neutral": {
+        "bun": "./dist/no-thinned-neutral.mjs",
+        "import": {
+          "types": "./dist/no-thinned-neutral.d.mts",
+          "default": "./dist/no-thinned-neutral.mjs"
+        },
+        "require": {
+          "types": "./dist/no-thinned-neutral.d.cts",
+          "default": "./dist/no-thinned-neutral.cjs"
+        },
+        "default": "./dist/no-thinned-neutral.mjs"
+      },
       "./stylelint-ui-styles": {
         "bun": "./dist/stylelint-ui-styles.mjs",
         "import": {
