@@ -27,6 +27,7 @@ import { isAdhocLoaderUtility } from "./no-adhoc-loader.ts";
 import { isRawBackdropFilterUtility } from "./no-raw-backdrop-filter.ts";
 import { isRawEasingUtility } from "./no-raw-easing.ts";
 import { isRawShadowUtility } from "./no-raw-shadow.ts";
+import { isThinnedNeutralUtility } from "./no-thinned-neutral.ts";
 import { isOffScaleTextUtility } from "./text-scale.ts";
 import { findAllMatchingUtilities } from "./ui-style-matcher.ts";
 
@@ -89,6 +90,10 @@ export const defaultTemplateClassChecks: readonly TemplateClassCheck[] = [
   {
     rule: "template-classes/no-adhoc-loader",
     matchesUtility: isAdhocLoaderUtility,
+  },
+  {
+    rule: "template-classes/no-thinned-neutral",
+    matchesUtility: isThinnedNeutralUtility,
   },
 ];
 

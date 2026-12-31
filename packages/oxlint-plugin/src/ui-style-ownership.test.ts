@@ -12,6 +12,7 @@ import { isAdhocLoaderUtility } from "./no-adhoc-loader.ts";
 import { isRawBackdropFilterUtility } from "./no-raw-backdrop-filter.ts";
 import { isRawEasingUtility } from "./no-raw-easing.ts";
 import { isRawShadowUtility } from "./no-raw-shadow.ts";
+import { isThinnedNeutralUtility } from "./no-thinned-neutral.ts";
 import { isOffScaleTextUtility } from "./text-scale.ts";
 import { isProseSentence } from "./ui-style-matcher.ts";
 
@@ -118,6 +119,49 @@ describe("UI style ownership matchers", () => {
     }
   });
 
+  test("no-thinned-neutral utility matcher", () => {
+    for (const bad of [
+      "bg-muted/20",
+      "bg-muted/40",
+      "bg-muted/50",
+      "bg-muted/80",
+      "bg-muted/[20%]",
+      "bg-accent/30",
+      "bg-accent/80",
+      "bg-secondary/80",
+      "border-border/50",
+      "border-b-border/60",
+      "border-t-border/70",
+      "divide-border/50",
+      "outline-border/50",
+      "ring-ring/24",
+    ]) {
+      expect(isThinnedNeutralUtility(bad)).toBe(true);
+    }
+    for (const ok of [
+      "bg-muted",
+      "bg-muted-subtle",
+      "bg-accent",
+      "bg-secondary",
+      "bg-muted-foreground/30",
+      "bg-primary/5",
+      "bg-foreground/4",
+      "bg-background/90",
+      "bg-input/32",
+      "border-border",
+      "border-border-subtle",
+      "divide-border-subtle",
+      "outline-border-subtle",
+      "ring-ring",
+      "ring-ring-soft",
+      "ring-ring/30",
+      "ring-ring/50",
+      "outline-black/5",
+    ]) {
+      expect(isThinnedNeutralUtility(ok)).toBe(false);
+    }
+  });
+
   test("no-adhoc-loader utility matcher and prose heuristic", () => {
     expect(isAdhocLoaderUtility("animate-spin")).toBe(true);
     expect(isAdhocLoaderUtility("animate-pulse")).toBe(true);
@@ -168,6 +212,11 @@ describe("UI style rules under Bun lint (baseline, options, fail-without-rule)",
         'declare const Loader2Icon: () => unknown;\nexport const A = () => <Loader2Icon />;\nexport const B = () => <div className="animate-spin" />;\n',
       expectedSnippet: "@custom/ui/loader",
       extraOptions: { loaderImport: "@custom/ui/loader" },
+    },
+    {
+      rule: "no-thinned-neutral",
+      sample:
+        'export const A = () => <div className="bg-muted/40" />;\nexport const B = () => <input className="focus-visible:ring-ring/24" />;\n',
     },
   ];
 
@@ -521,6 +570,102 @@ describe("UI style rules under Bun lint (baseline, options, fail-without-rule)",
       expect(p125.map((d) => d.labels?.[0]?.span?.line)).toEqual([
         10, 11, 12, 13, 13, 14,
       ]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("no-thinned-neutral allows reasoned ownerFiles entries and rejects empty reasons or non-owners", () => {
+    const root = mkdtempSync(path.join(tmpdir(), "ui-thinned-neutral-"));
+    try {
+      const owners = [
+        {
+          path: "src/control-face.tsx",
+          reason: "3-step split button active state",
+          code: 'export const C = () => <button className="hover:bg-accent active:bg-accent/80" />;\n',
+        },
+        {
+          path: "src/list.tsx",
+          reason: "3-step list item (hover, chosen, current)",
+          code: 'export const L = () => <li className="hover:bg-muted/50 bg-accent/20" />;\n',
+        },
+        {
+          path: "src/table-shell.tsx",
+          reason: "sticky frosted header band (soft-surface bg-muted/80)",
+          code: 'export const T = () => <thead className="soft-surface bg-muted/80" />;\n',
+        },
+        {
+          path: "src/calendar-day-cell.tsx",
+          reason: "3-tier calendar shading (month, weekend, out-of-month)",
+          code: 'export const D = () => <td className="bg-muted/30" />;\n',
+        },
+      ] as const;
+
+      mkdirSync(path.join(root, "src"), { recursive: true });
+      for (const owner of owners) {
+        writeFileSync(path.join(root, owner.path), owner.code);
+      }
+      writeFileSync(
+        path.join(root, "src/regular.tsx"),
+        'export const R = () => <div className="bg-muted/40 border-border/50" />;\n',
+      );
+
+      const pluginPath = path.join(PACKAGE_SRC, "no-thinned-neutral.ts");
+      const ownerEntries = owners.map(({ path: filePath, reason }) => ({
+        path: filePath,
+        reason,
+      }));
+
+      // The four reasoned owners pass cleanly.
+      const ownersOnly = runLint(
+        root,
+        {
+          jsPlugins: [pluginPath],
+          rules: {
+            "no-thinned-neutral/no-thinned-neutral": [
+              "error",
+              { ownerFiles: ownerEntries },
+            ],
+          },
+        },
+        owners.map((o) => o.path),
+      );
+      expect(ownersOnly.status).toBe(0);
+
+      // A non-owner file is still rejected.
+      const withRegular = runLint(
+        root,
+        {
+          jsPlugins: [pluginPath],
+          rules: {
+            "no-thinned-neutral/no-thinned-neutral": [
+              "error",
+              { ownerFiles: ownerEntries },
+            ],
+          },
+        },
+        [...owners.map((o) => o.path), "src/regular.tsx"],
+      );
+      expect(withRegular.status).toBe(1);
+      expect(withRegular.stdout + withRegular.stderr).toContain(
+        "src/regular.tsx",
+      );
+
+      // An owner entry with a blank reason fails configuration validation.
+      const blankReason = runLint(
+        root,
+        {
+          jsPlugins: [pluginPath],
+          rules: {
+            "no-thinned-neutral/no-thinned-neutral": [
+              "error",
+              { ownerFiles: [{ path: "src/control-face.tsx", reason: "   " }] },
+            ],
+          },
+        },
+        ["src/control-face.tsx"],
+      );
+      expect(blankReason.status).not.toBe(0);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

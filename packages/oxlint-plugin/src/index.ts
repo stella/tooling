@@ -204,6 +204,8 @@ export const textScalePluginSpecifier = "@stll/oxlint-plugin/text-scale";
 export const noRawEasingPluginSpecifier = "@stll/oxlint-plugin/no-raw-easing";
 export const noAdhocLoaderPluginSpecifier =
   "@stll/oxlint-plugin/no-adhoc-loader";
+export const noThinnedNeutralPluginSpecifier =
+  "@stll/oxlint-plugin/no-thinned-neutral";
 
 export const uiStyleOwnershipPluginSpecifiers: string[] = [
   noRawBackdropFilterPluginSpecifier,
@@ -211,6 +213,7 @@ export const uiStyleOwnershipPluginSpecifiers: string[] = [
   textScalePluginSpecifier,
   noRawEasingPluginSpecifier,
   noAdhocLoaderPluginSpecifier,
+  noThinnedNeutralPluginSpecifier,
 ];
 
 export const uiStyleOwnershipRules = {
@@ -219,6 +222,7 @@ export const uiStyleOwnershipRules = {
   "text-scale/text-scale": "error",
   "no-raw-easing/no-raw-easing": "error",
   "no-adhoc-loader/no-adhoc-loader": "error",
+  "no-thinned-neutral/no-thinned-neutral": "error",
 } as const;
 
 export {

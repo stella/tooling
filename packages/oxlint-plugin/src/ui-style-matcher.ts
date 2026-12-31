@@ -15,11 +15,7 @@ import path from "node:path";
 
 import { classBaseName, jsxName } from "./markup.ts";
 import { definePlugin } from "./plugin.ts";
-import {
-  optionsRecord,
-  readPathList,
-  stringListSchema,
-} from "./rule-options.ts";
+import { optionsRecord, readPathList } from "./rule-options.ts";
 import {
   filenameForContext,
   getPropertyName,
@@ -498,15 +494,75 @@ export const reportUtilityMatches = (
 
 // --- Owner-file options & shared rule builder -------------------------------
 
+const ownerFileEntrySchema = {
+  oneOf: [
+    { type: "string", minLength: 1 },
+    {
+      type: "object",
+      properties: {
+        path: { type: "string", minLength: 1 },
+        reason: { type: "string", minLength: 1 },
+      },
+      required: ["path", "reason"],
+      additionalProperties: false,
+    },
+  ],
+} as const;
+
 const ownerFilesSchema: RuleOptionsSchema = [
   {
     type: "object",
     properties: {
-      ownerFiles: stringListSchema,
+      ownerFiles: {
+        type: "array",
+        items: ownerFileEntrySchema,
+      },
     },
     additionalProperties: false,
   },
 ];
+
+const extractOwnerFilePaths = (
+  label: string,
+  value: unknown,
+): string[] | undefined => {
+  if (value === undefined) {
+    return undefined;
+  }
+  if (!Array.isArray(value)) {
+    throw new Error(
+      `${label}: expected an array of file paths or { path, reason } entries.`,
+    );
+  }
+  const paths: string[] = [];
+  for (const entry of value) {
+    if (typeof entry === "string") {
+      paths.push(entry);
+      continue;
+    }
+    if (
+      typeof entry === "object" &&
+      entry !== null &&
+      !Array.isArray(entry) &&
+      "path" in entry &&
+      "reason" in entry &&
+      typeof entry.path === "string" &&
+      typeof entry.reason === "string"
+    ) {
+      if (entry.reason.trim().length === 0) {
+        throw new Error(
+          `${label}: owner entry for "${entry.path}" must include a non-empty reason.`,
+        );
+      }
+      paths.push(entry.path);
+      continue;
+    }
+    throw new Error(
+      `${label}: each ownerFiles entry must be a file path string or { path, reason }.`,
+    );
+  }
+  return paths;
+};
 
 export const readOwnerFiles = (
   ruleName: string,
@@ -517,9 +573,13 @@ export const readOwnerFiles = (
     "ownerFiles",
     ...extraKeys,
   ]);
+  const ownerPaths = extractOwnerFilePaths(
+    `${ruleName} ownerFiles`,
+    raw.ownerFiles,
+  );
   const files = readPathList(
     { label: `${ruleName} ownerFiles`, cwd: context.cwd },
-    raw.ownerFiles,
+    ownerPaths,
     "file",
   );
   return { ownerFiles: new Set(files), raw };
