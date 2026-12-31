@@ -125,22 +125,44 @@ describe("UI style ownership matchers", () => {
       "bg-muted/40",
       "bg-muted/50",
       "bg-muted/80",
+      "bg-muted/2.5",
       "bg-muted/[20%]",
+      "bg-muted/(--x)",
+      "bg-muted/[var(--x)]",
+      "bg-muted-subtle/50",
+      "bg-(--muted)/50",
+      "bg-[var(--muted)]/50",
+      "bg-(--muted-subtle)/50",
+      "bg-[color:var(--muted)]/2.5",
       "bg-accent/30",
       "bg-accent/80",
       "bg-secondary/80",
       "border-border/50",
       "border-b-border/60",
       "border-t-border/70",
+      "border-border-subtle/50",
+      "border-b-border-subtle/50",
       "divide-border/50",
+      "divide-border-subtle/50",
       "outline-border/50",
+      "outline-border-subtle/50",
+      "border-(--border)/50",
+      "border-[var(--border)]/50",
+      "border-b-(--border-subtle)/50",
+      "divide-[var(--border-subtle)]/(--x)",
       "ring-ring/24",
+      "ring-(--ring)/24",
+      "ring-ring-soft/50",
+      "ring-(--ring-soft)/50",
+      "ring-[var(--ring-soft)]/(--x)",
     ]) {
       expect(isThinnedNeutralUtility(bad)).toBe(true);
     }
     for (const ok of [
       "bg-muted",
       "bg-muted-subtle",
+      "bg-(--muted)",
+      "bg-[var(--muted)]",
       "bg-accent",
       "bg-secondary",
       "bg-muted-foreground/30",
@@ -150,6 +172,8 @@ describe("UI style ownership matchers", () => {
       "bg-input/32",
       "border-border",
       "border-border-subtle",
+      "border-(--border)",
+      "border-[var(--border)]",
       "divide-border-subtle",
       "outline-border-subtle",
       "ring-ring",
@@ -666,6 +690,32 @@ describe("UI style rules under Bun lint (baseline, options, fail-without-rule)",
         ["src/control-face.tsx"],
       );
       expect(blankReason.status).not.toBe(0);
+
+      // Prefilter passes for new names, decimal/var opacities, and var() bases.
+      for (const [idx, expr] of [
+        "bg-muted-subtle/50",
+        "border-b-border-subtle/50",
+        "ring-ring-soft/50",
+        "bg-muted/2.5",
+        "bg-muted/(--x)",
+        "bg-(--muted)/50",
+        "border-[var(--border)]/50",
+      ].entries()) {
+        const probe = `src/probe-${idx}.tsx`;
+        writeFileSync(
+          path.join(root, probe),
+          `export const P = () => <div className="${expr}" />;\n`,
+        );
+        const res = runLint(
+          root,
+          {
+            jsPlugins: [pluginPath],
+            rules: { "no-thinned-neutral/no-thinned-neutral": "error" },
+          },
+          [probe],
+        );
+        expect(res.status).toBe(1);
+      }
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
