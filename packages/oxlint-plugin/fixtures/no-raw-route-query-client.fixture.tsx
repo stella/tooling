@@ -87,3 +87,39 @@ export const Route = createFileRoute("/__fixture")({
     await prefetchRouteQuery(queryClient, options, () => undefined);
   },
 });
+
+const StaticPending = () => {
+  // oxlint-disable-next-line no-raw-route-query-client/no-raw-route-query-client
+  useQuery(options);
+  return null;
+};
+
+export const staticHooks = createFileRoute("/__fixture/static-hooks")({
+  [`pendingComponent`]: StaticPending,
+  [`loader`]: ({ context: { queryClient } }) => {
+    // oxlint-disable-next-line no-raw-route-query-client/no-raw-route-query-client
+    queryClient.fetchQuery(options);
+  },
+});
+
+export const inlineHooks = createFileRoute("/__fixture/inline-hooks")({
+  ["pendingComponent" as const]: () => {
+    // oxlint-disable-next-line no-raw-route-query-client/no-raw-route-query-client
+    useQuery(options);
+    return null;
+  },
+  ["beforeLoad" as const]: ({ context }) => {
+    // oxlint-disable-next-line no-raw-route-query-client/no-raw-route-query-client
+    context.queryClient.prefetchQuery(options);
+  },
+});
+
+declare const pendingComponent: string;
+declare const loader: string;
+export const variableKeys = {
+  [pendingComponent]: () => {
+    useQuery(options);
+    return null;
+  },
+  [loader]: (queryClient: ReactQuery.QueryClient) => queryClient.fetchQuery(options),
+};

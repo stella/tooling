@@ -56,10 +56,10 @@ import path from "node:path";
 import { definePlugin } from "./plugin.ts";
 import {
   filenameForContext,
-  getPropertyName,
   isAstNode,
   isIdentifier,
   isStringLiteral,
+  objectPropertyName,
   resolveLiteralArraySpreads,
   unwrapExpression,
 } from "./utils.ts";
@@ -110,10 +110,7 @@ const suspenseFactoryName = (node) => {
 const isInsideLoader = (node) => {
   let current = node.parent;
   while (current) {
-    if (
-      current.type === "Property" &&
-      getPropertyName(current.key) === LOADER_KEY
-    ) {
+    if (objectPropertyName(current) === LOADER_KEY) {
       return true;
     }
     current = current.parent;
@@ -292,9 +289,7 @@ const plugin: Plugin = definePlugin({
               ? routeOptions.properties
               : [];
             const hasLoader = properties.some(
-              (prop) =>
-                prop.type === "Property" &&
-                getPropertyName(prop.key) === LOADER_KEY,
+              (prop) => objectPropertyName(prop) === LOADER_KEY,
             );
 
             for (const { node, factory } of suspenseCalls) {

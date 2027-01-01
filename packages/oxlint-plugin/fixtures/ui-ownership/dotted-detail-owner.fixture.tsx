@@ -15,7 +15,18 @@ export const _b = () => (
   <span style={{ textDecorationStyle: "dotted" }}>Older</span>
 );
 
+// oxlint-disable-next-line dotted-detail-owner/dotted-detail-owner -- quoted style key
+export const quotedStyle = { "textDecorationStyle": "dotted" };
+// oxlint-disable-next-line dotted-detail-owner/dotted-detail-owner -- computed string style key
+export const computedStyle = { ["textDecorationStyle"]: "dotted" };
+// oxlint-disable-next-line dotted-detail-owner/dotted-detail-owner -- static template style key
+export const templateStyle = { [`textDecorationStyle`]: "dotted" };
+
 // --- Allowed ---
+export const dynamicStyle = (textDecorationStyle: string) => ({
+  [textDecorationStyle]: "dotted",
+  [`${textDecorationStyle}Suffix`]: "dotted",
+});
 export const _ok1 = () => (
 
   <a className="underline underline-offset-2" href="#source">

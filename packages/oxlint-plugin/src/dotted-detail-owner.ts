@@ -28,7 +28,7 @@ import type {
 } from "@oxlint/plugins";
 
 import { definePlugin } from "./plugin.ts";
-import { getPropertyName } from "./utils.ts";
+import { objectPropertyName } from "./utils.ts";
 
 const RULE_NAME = "dotted-detail-owner";
 
@@ -65,7 +65,7 @@ const isDecorationValue = (node: ESTree.Node): boolean => {
   }
   return (
     ancestor?.type === "Property" &&
-    DECORATION_PROPERTIES.has(getPropertyName(ancestor.key) ?? "")
+    DECORATION_PROPERTIES.has(objectPropertyName(ancestor) ?? "")
   );
 };
 

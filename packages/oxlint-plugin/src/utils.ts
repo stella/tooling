@@ -61,9 +61,7 @@ export const isStringLiteral = (
 ): node is AstNode & { type: "Literal"; value: string } =>
   isAstNode(node) && node.type === "Literal" && typeof node.value === "string";
 
-// Resolve the static name of a Property or MemberExpression key:
-// Identifier.name or string-Literal.value. Returns null for computed keys
-// driven by a non-literal expression.
+// Callers with a computed key must distinguish a name from a variable.
 export const getPropertyName = (node: unknown): string | null => {
   if (isIdentifier(node)) {
     return node.name;
@@ -95,6 +93,15 @@ export const staticStringValue = (node: unknown): string | null => {
       ? Reflect.get(value, "cooked")
       : undefined;
   return typeof cooked === "string" ? cooked : null;
+};
+
+export const objectPropertyName = (node: unknown): string | null => {
+  if (!isAstNode(node) || node.type !== "Property") {
+    return null;
+  }
+  return node.computed === true
+    ? staticStringValue(node.key)
+    : getPropertyName(node.key);
 };
 
 export const memberPropertyName = (node: unknown): string | null => {

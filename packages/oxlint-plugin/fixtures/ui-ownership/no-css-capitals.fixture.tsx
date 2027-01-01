@@ -15,7 +15,18 @@ export const _b = () => (
   <p style={{ textTransform: "uppercase" }}>Account</p>
 );
 
+// oxlint-disable-next-line no-css-capitals/no-css-capitals -- quoted style key
+export const quotedStyle = { "textTransform": "uppercase" };
+// oxlint-disable-next-line no-css-capitals/no-css-capitals -- computed string style key
+export const computedStyle = { ["textTransform"]: "uppercase" };
+// oxlint-disable-next-line no-css-capitals/no-css-capitals -- static template style key
+export const templateStyle = { [`textTransform`]: "uppercase" };
+
 // --- Allowed ---
+export const dynamicStyle = (textTransform: string) => ({
+  [textTransform]: "uppercase",
+  [`${textTransform}Suffix`]: "uppercase",
+});
 export const _ok1 = ({ language }: { language: string }) => (
 
   <span className="text-xs">{language.toUpperCase()}</span>

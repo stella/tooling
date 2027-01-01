@@ -77,10 +77,10 @@ import {
 import {
   type AstNode,
   FUNCTION_NODE_TYPES,
-  getPropertyName,
   isAstNode,
   isIdentifierReference,
   memberPropertyName,
+  objectPropertyName,
   resolveVariable,
   type ScopeContext,
   stableInitializer,
@@ -540,10 +540,9 @@ const elapsedNameAssigned = ({
   if (
     node.type === "Property" &&
     parentType === "ObjectExpression" &&
-    node.computed !== true &&
     timing(node.value) === TIMING.elapsed
   ) {
-    return getPropertyName(node.key);
+    return objectPropertyName(node);
   }
   if (node.type !== "AssignmentExpression") {
     return null;

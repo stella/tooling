@@ -67,6 +67,7 @@ const UTILS_REVIEWED = new Map([
   ["isIdentifierReference", "shape check"],
   // A member's property name cannot be shadowed.
   ["memberPropertyName", "property names"],
+  ["objectPropertyName", "static property keys"],
   // Allowed on property keys and import specifiers only.
   ["getPropertyName", "keys only"],
   // Trusts an import by its declaration's source, never by name.

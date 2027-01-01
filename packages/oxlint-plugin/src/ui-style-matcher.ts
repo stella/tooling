@@ -18,10 +18,10 @@ import { definePlugin } from "./plugin.ts";
 import { optionsRecord, readPathList } from "./rule-options.ts";
 import {
   filenameForContext,
-  getPropertyName,
   isAstNode,
   isStringLiteral,
   memberPropertyName,
+  objectPropertyName,
   unwrapExpression,
 } from "./utils.ts";
 
@@ -256,7 +256,7 @@ export const classifyStringUse = (
         valueOnly = false;
         continue;
       }
-      const name = getPropertyName(ancestor.key);
+      const name = objectPropertyName(ancestor);
       if (valueOnly && name !== null && styleProperties.has(name)) {
         return { kind: "style", property: name };
       }
@@ -708,7 +708,7 @@ export const createUiStyleRule = (spec: UiStyleRuleSpec): UiStyleRuleBundle => {
         );
       },
       Property(node) {
-        const name = getPropertyName(node.key);
+        const name = objectPropertyName(node);
         if (name !== null && styleProperties.has(name)) {
           checkStyleExpression(node.value, name);
         }

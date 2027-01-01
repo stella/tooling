@@ -487,6 +487,34 @@ test("follows an elapsed property through aliases, arithmetic, ratios, static ke
   expect(propertyCopies()).toEqual([6, 7, 8, 10, 11]);
 });
 
+const propertyKeys = lint(
+  [
+    'import { expect } from "bun:test";',
+    "const start = performance.now();",
+    "const duration = performance.now() - start;",
+    "declare const dynamic: string;",
+    "const timings = {",
+    "  plain: duration,",
+    '  "quoted": duration,',
+    '  ["computed"]: duration,',
+    "  [`template`]: duration,",
+    '  ["wrapped" as const]: duration,',
+    "  [dynamic]: duration,",
+    "  [`${dynamic}Tail`]: duration,",
+    "};",
+    "expect(timings.plain).toBeLessThan(12);",
+    "expect(timings.quoted).toBeLessThan(12);",
+    "expect(timings.computed).toBeLessThan(12);",
+    "expect(timings.template).toBeLessThan(12);",
+    "expect(timings.wrapped).toBeLessThan(12);",
+    "expect(timings.dynamic).toBeLessThan(12);",
+    "expect(timings.dynamicTail).toBeLessThan(12);",
+  ].join("\n"),
+);
+test("tracks elapsed values under statically named object properties", () => {
+  expect(propertyKeys()).toEqual([14, 15, 16, 17, 18]);
+});
+
 const unassignedProperties = lint(
   [
     'import { expect } from "bun:test";',
