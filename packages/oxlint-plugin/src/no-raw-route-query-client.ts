@@ -1,7 +1,12 @@
 import { type Plugin, type Ranged } from "@oxlint/plugins";
 
 import { definePlugin } from "./plugin.ts";
-import { getImportedName, getPropertyName, isIdentifier } from "./utils.ts";
+import {
+  getImportedName,
+  getPropertyName,
+  isIdentifier,
+  objectPropertyName,
+} from "./utils.ts";
 
 const RAW_QUERY_CLIENT_METHODS = new Map([
   ["ensureQueryData", "ensureRouteQueryData"],
@@ -50,7 +55,7 @@ const findRouteLoaderHook = (node) => {
 
   while (current) {
     if (current.type === "Property") {
-      const name = getPropertyName(current.key);
+      const name = objectPropertyName(current);
 
       if (name !== null && ROUTE_LOADER_HOOKS.has(name)) {
         return name;
@@ -68,7 +73,7 @@ const findPendingComponentCandidate = (node) => {
 
   while (current) {
     if (current.type === "Property") {
-      const name = getPropertyName(current.key);
+      const name = objectPropertyName(current);
 
       if (name === ROUTE_PENDING_COMPONENT_HOOK) {
         return ROUTE_PENDING_COMPONENT_HOOK;
@@ -208,7 +213,7 @@ const plugin: Plugin = definePlugin({
           },
 
           Property(node) {
-            const name = getPropertyName(node.key);
+            const name = objectPropertyName(node);
             if (name !== ROUTE_PENDING_COMPONENT_HOOK) {
               return;
             }
