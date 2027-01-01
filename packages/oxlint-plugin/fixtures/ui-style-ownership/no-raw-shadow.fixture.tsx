@@ -43,7 +43,18 @@ export const _inlineStyle = (
   <div style={{ boxShadow: "0 4px 12px rgba(0, 0, 0, 0.12)" }} />
 );
 
+// oxlint-disable-next-line no-raw-shadow/no-raw-shadow -- quoted style key
+export const quotedStyle = { "boxShadow": "0 1px 2px black" };
+// oxlint-disable-next-line no-raw-shadow/no-raw-shadow -- computed string style key
+export const computedStyle = { ["boxShadow"]: "0 1px 2px black" };
+// oxlint-disable-next-line no-raw-shadow/no-raw-shadow -- static template style key
+export const templateStyle = { [`boxShadow`]: "0 1px 2px black" };
+
 // --- Accepted ---
+export const dynamicStyle = (boxShadow: string) => ({
+  [boxShadow]: "0 1px 2px black",
+  [`${boxShadow}Suffix`]: "0 1px 2px black",
+});
 export const _named = <div className="shadow-sm drop-shadow-md shadow-none" />;
 export const _token = (
   <div className="shadow-(--elevation-card) shadow-[var(--elevation-card)] shadow-[color:var(--shadow-color)] shadow-[var(--shadow-a),var(--shadow-b)] drop-shadow-[var(--elevation-sm)]" />

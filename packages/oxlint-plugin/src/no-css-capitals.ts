@@ -41,7 +41,7 @@ import {
 } from "./css-capitals.ts";
 import { jsxName } from "./markup.ts";
 import { definePlugin } from "./plugin.ts";
-import { getPropertyName, memberPropertyName } from "./utils.ts";
+import { memberPropertyName, objectPropertyName } from "./utils.ts";
 
 const RULE_NAME = "no-css-capitals";
 
@@ -101,7 +101,7 @@ const stringUse = (node: ESTree.Node): StringUse => {
         : "unknown";
     }
     if (ancestor.type === "Property") {
-      const name = getPropertyName(ancestor.key);
+      const name = objectPropertyName(ancestor);
       if (name === "textTransform") {
         return "text-transform";
       }
