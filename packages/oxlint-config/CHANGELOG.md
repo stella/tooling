@@ -1,5 +1,11 @@
 # @stll/oxlint-config
 
+## 7.0.5
+
+### Patch Changes
+
+- [#363](https://github.com/stella/tooling/pull/363) [`f40eb23`](https://github.com/stella/tooling/commit/f40eb23e8d8d92389ab0a1f18a00a9148ff84c2c) Thanks [@jan-kubica](https://github.com/jan-kubica)! - Support checksum-pinned wasm-bindgen CLI 0.2.131 for matching Cargo workspaces. Releases 0.2.126, 0.2.129 and 0.2.130 stay supported.
+
 ## 7.0.4
 
 ### Patch Changes

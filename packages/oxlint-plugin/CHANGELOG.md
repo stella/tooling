@@ -1,5 +1,11 @@
 # @stll/oxlint-plugin
 
+## 0.12.1
+
+### Patch Changes
+
+- [#357](https://github.com/stella/tooling/pull/357) [`e80013b`](https://github.com/stella/tooling/commit/e80013b356985ea98e4aba2c5119659309ddbff4) Thanks [@jan-kubica](https://github.com/jan-kubica)! - Recognize statically named object properties in style, route and elapsed-time checks, including computed strings and templates without substitutions. Leave variable keys unresolved.
+
 ## 0.12.0
 
 ### Minor Changes
