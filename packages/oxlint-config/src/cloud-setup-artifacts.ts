@@ -67,6 +67,34 @@ const wasmBindgen0129 = {
   },
 } as const satisfies CloudSetupArtifactRelease;
 
+const wasmBindgen0130 = {
+  version: "0.2.130",
+  amd64: {
+    url: "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.130/wasm-bindgen-0.2.130-x86_64-unknown-linux-musl.tar.gz",
+    sha256: "9687f3bb551b9f66f37ed32a40d7913a00f7962db653054e56857bc306c3227f",
+    archive: "tar.gz",
+    binaries: {
+      "wasm-bindgen-test-runner":
+        "wasm-bindgen-0.2.130-x86_64-unknown-linux-musl/wasm-bindgen-test-runner",
+      wasm2es6js: "wasm-bindgen-0.2.130-x86_64-unknown-linux-musl/wasm2es6js",
+      "wasm-bindgen":
+        "wasm-bindgen-0.2.130-x86_64-unknown-linux-musl/wasm-bindgen",
+    },
+  },
+  arm64: {
+    url: "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.130/wasm-bindgen-0.2.130-aarch64-unknown-linux-musl.tar.gz",
+    sha256: "99ffc93ce80081b91632e2b539b782821a8f3439ab0fddc645287462b2f55d3d",
+    archive: "tar.gz",
+    binaries: {
+      "wasm-bindgen-test-runner":
+        "wasm-bindgen-0.2.130-aarch64-unknown-linux-musl/wasm-bindgen-test-runner",
+      wasm2es6js: "wasm-bindgen-0.2.130-aarch64-unknown-linux-musl/wasm2es6js",
+      "wasm-bindgen":
+        "wasm-bindgen-0.2.130-aarch64-unknown-linux-musl/wasm-bindgen",
+    },
+  },
+} as const satisfies CloudSetupArtifactRelease;
+
 /** Pinned upstream Linux artifacts, verified against their published SHA-256 sums. */
 export const cloudSetupArtifacts = {
   "rustup-init": {
@@ -129,32 +157,32 @@ export const cloudSetupArtifacts = {
     },
   },
   "wasm-bindgen-cli": {
-    version: "0.2.130",
+    version: "0.2.131",
     amd64: {
-      url: "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.130/wasm-bindgen-0.2.130-x86_64-unknown-linux-musl.tar.gz",
+      url: "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.131/wasm-bindgen-0.2.131-x86_64-unknown-linux-musl.tar.gz",
       sha256:
-        "9687f3bb551b9f66f37ed32a40d7913a00f7962db653054e56857bc306c3227f",
+        "98086fb6ceb07d67906c476c7d1ea86fa1a0c6b8ccf5d1023acdaf7088fec862",
       archive: "tar.gz",
       binaries: {
         "wasm-bindgen-test-runner":
-          "wasm-bindgen-0.2.130-x86_64-unknown-linux-musl/wasm-bindgen-test-runner",
-        wasm2es6js: "wasm-bindgen-0.2.130-x86_64-unknown-linux-musl/wasm2es6js",
+          "wasm-bindgen-0.2.131-x86_64-unknown-linux-musl/wasm-bindgen-test-runner",
+        wasm2es6js: "wasm-bindgen-0.2.131-x86_64-unknown-linux-musl/wasm2es6js",
         "wasm-bindgen":
-          "wasm-bindgen-0.2.130-x86_64-unknown-linux-musl/wasm-bindgen",
+          "wasm-bindgen-0.2.131-x86_64-unknown-linux-musl/wasm-bindgen",
       },
     },
     arm64: {
-      url: "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.130/wasm-bindgen-0.2.130-aarch64-unknown-linux-musl.tar.gz",
+      url: "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.131/wasm-bindgen-0.2.131-aarch64-unknown-linux-musl.tar.gz",
       sha256:
-        "99ffc93ce80081b91632e2b539b782821a8f3439ab0fddc645287462b2f55d3d",
+        "7fee020e871fe4dc66dbda572e7a12f3d7d8178e026f7f287802d0c44daf5b42",
       archive: "tar.gz",
       binaries: {
         "wasm-bindgen-test-runner":
-          "wasm-bindgen-0.2.130-aarch64-unknown-linux-musl/wasm-bindgen-test-runner",
+          "wasm-bindgen-0.2.131-aarch64-unknown-linux-musl/wasm-bindgen-test-runner",
         wasm2es6js:
-          "wasm-bindgen-0.2.130-aarch64-unknown-linux-musl/wasm2es6js",
+          "wasm-bindgen-0.2.131-aarch64-unknown-linux-musl/wasm2es6js",
         "wasm-bindgen":
-          "wasm-bindgen-0.2.130-aarch64-unknown-linux-musl/wasm-bindgen",
+          "wasm-bindgen-0.2.131-aarch64-unknown-linux-musl/wasm-bindgen",
       },
     },
   },
@@ -193,6 +221,7 @@ export type CloudSetupArchitecture = keyof Omit<
 export const wasmBindgenArtifactReleases = [
   wasmBindgen0126,
   wasmBindgen0129,
+  wasmBindgen0130,
   cloudSetupArtifacts["wasm-bindgen-cli"],
 ] as const;
 
