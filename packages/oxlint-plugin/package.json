@@ -446,7 +446,7 @@
     "typecheck": "bun check -i --no-pretty --all --project=tsconfig.json"
   },
   "dependencies": {
-    "oxc-parser": "0.163.0"
+    "oxc-parser": "0.164.0"
   },
   "devDependencies": {
     "@astrojs/compiler-rs": "0.6.0",
