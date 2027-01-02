@@ -882,6 +882,24 @@ const setupRuntimeFileVersion = ({
       );
     return stableVersion(manager.slice(4));
   }
+  if (runtime === "dotnet" && file.endsWith(".json")) {
+    const manifest = parseChangedJson(text);
+    const sdk = changedRecord(manifest) ? manifest["sdk"] : undefined;
+    if (!changedRecord(sdk))
+      throw new Error("global.json selects no .NET SDK version");
+    const rollForward = sdk["rollForward"];
+    // setup-dotnet installs the pinned SDK under these policies. The latest*
+    // policies select whichever release is newest when the job runs.
+    if (
+      rollForward !== undefined &&
+      (typeof rollForward !== "string" ||
+        !["disable", "patch", "feature", "minor", "major"].includes(
+          rollForward,
+        ))
+    )
+      throw new Error("global.json rollForward selects a floating .NET SDK");
+    return stableVersion(sdk["version"]);
+  }
   if (runtime === "go" && path.posix.basename(file) === "go.mod") {
     const goLines = text.split(/\r?\n/).filter((line) => /^\s*go\b/.test(line));
     const toolchainLines = text
@@ -941,7 +959,9 @@ const setupRuntimeVersions = (snapshot: GitSnapshot) => {
     }
     let selected = false;
     for (const [key, input] of inputs) {
+      const globalJson = runtime === "dotnet" && key === "global-json-file";
       if (
+        !globalJson &&
         !/(?:^|-)version(?:-file)?$/.test(key) &&
         !["toolchain", "toolchain-file", "rust-toolchain-file"].includes(key)
       )
@@ -961,6 +981,7 @@ const setupRuntimeVersions = (snapshot: GitSnapshot) => {
         )
           selected = true;
       } else if (
+        globalJson ||
         key === "version" ||
         key === "version-file" ||
         key === `${runtime}-version` ||

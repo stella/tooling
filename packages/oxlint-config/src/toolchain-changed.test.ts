@@ -238,6 +238,160 @@ test("Go file selection validates an overriding toolchain directive", async () =
   }
 }, 15_000);
 
+const setupDotnet = `actions/setup-dotnet@${"1".repeat(40)}`;
+type DotnetFixtureOptions = {
+  inputs: Record<string, unknown>;
+  globalJson?: unknown;
+  file?: string;
+};
+const dotnetFixture = ({
+  inputs,
+  globalJson,
+  file = "global.json",
+}: DotnetFixtureOptions) => {
+  const { repo, write, commit } = fixture();
+  write("package.json", { private: true, packageManager: "bun@1.4.3" });
+  if (globalJson !== undefined) write(file, globalJson);
+  write(
+    ".github/workflows/runtime.yml",
+    setupDeclaration("workflow", { uses: setupDotnet, with: inputs }),
+  );
+  return { repo, write, commit };
+};
+const dotnetSdk = (version: unknown, rollForward?: unknown) => ({
+  sdk: { version, ...(rollForward === undefined ? {} : { rollForward }) },
+});
+
+test("setup-dotnet version selectors require an exact SDK release", async () => {
+  for (const [selector, stable] of [
+    ["10.0.405", true],
+    ["10.0.x", false],
+    ["10.0", false],
+    ["latest", false],
+  ] as const) {
+    const { repo, commit } = dotnetFixture({
+      inputs: { "dotnet-version": selector },
+    });
+    const since = commit();
+    expect(await detectToolchainChanges({ repo, since })).toMatchObject({
+      status: stable ? "compared" : "unreadable",
+      changed: !stable,
+    });
+  }
+}, 15_000);
+
+test("setup-dotnet global-json-file reads the pinned SDK version", async () => {
+  for (const { file, globalJson } of [
+    { file: "global.json", globalJson: dotnetSdk("10.0.405") },
+    { file: "config/sdk.json", globalJson: dotnetSdk("10.0.405") },
+    {
+      file: "global.json",
+      globalJson: '{\n  // pinned\n  "sdk": { "version": "10.0.405" }\n}\n',
+    },
+    { file: "global.json", globalJson: dotnetSdk("10.0.405", "disable") },
+    { file: "global.json", globalJson: dotnetSdk("10.0.405", "patch") },
+  ]) {
+    const { repo, commit } = dotnetFixture({
+      inputs: { "global-json-file": file },
+      globalJson,
+      file,
+    });
+    const since = commit();
+    expect(await detectToolchainChanges({ repo, since })).toMatchObject({
+      status: "compared",
+      changed: false,
+    });
+  }
+}, 15_000);
+
+// Every reason names the file or its SDK: a selector the detector does not
+// recognize at all is unreadable as well, and would hide a missing check.
+test("a global.json without one exact SDK version is unreadable", async () => {
+  for (const { inputs, globalJson, error } of [
+    { globalJson: undefined, error: /global\.json/ },
+    { globalJson: "{", error: /JSON/i },
+    { globalJson: [], error: /no \.NET SDK version/ },
+    { globalJson: {}, error: /no \.NET SDK version/ },
+    { globalJson: { sdk: "10.0.405" }, error: /no \.NET SDK version/ },
+    { globalJson: { sdk: {} }, error: /not an exact stable version/ },
+    { globalJson: dotnetSdk(10), error: /not an exact stable version/ },
+    { globalJson: dotnetSdk("10.0"), error: /not an exact stable version/ },
+    {
+      globalJson: dotnetSdk("10.0.400-preview.1"),
+      error: /not an exact stable version/,
+    },
+    {
+      globalJson: dotnetSdk("10.0.405", "latestPatch"),
+      error: /floating \.NET SDK/,
+    },
+    { globalJson: dotnetSdk("10.0.405", true), error: /floating \.NET SDK/ },
+    {
+      inputs: { "global-json-file": "../global.json" },
+      globalJson: dotnetSdk("10.0.405"),
+      error: /version-file/,
+    },
+    {
+      inputs: { "global-json-file": "/global.json" },
+      globalJson: dotnetSdk("10.0.405"),
+      error: /version-file/,
+    },
+    {
+      inputs: { "global-json-file": "${{ vars.X }}" },
+      globalJson: dotnetSdk("10.0.405"),
+      error: /version-file/,
+    },
+  ]) {
+    const { repo, commit } = dotnetFixture({
+      inputs: inputs ?? { "global-json-file": "global.json" },
+      globalJson,
+    });
+    const since = commit();
+    const result = await detectToolchainChanges({ repo, since });
+    expect(result).toMatchObject({ status: "unreadable", changed: true });
+    if (result.status === "unreadable") {
+      expect(result.error).toMatch(error);
+      expect(result.error).not.toContain("Missing setup runtime selector");
+    }
+  }
+}, 30_000);
+
+test("a changed global.json is a shared toolchain change", async () => {
+  for (const file of ["global.json", "config/sdk.json"]) {
+    const { repo, write, commit } = dotnetFixture({
+      inputs: { "global-json-file": file },
+      globalJson: dotnetSdk("10.0.404"),
+      file,
+    });
+    const since = commit();
+    write(file, dotnetSdk("10.0.405"));
+    commit();
+    expect(await detectToolchainChanges({ repo, since })).toMatchObject({
+      status: "compared",
+      changed: true,
+      tools: ["shared"],
+    });
+  }
+}, 15_000);
+
+// setup-dotnet installs the versions of both inputs, so both have to be exact.
+test("setup-dotnet with both inputs validates both versions", async () => {
+  for (const { version, sdk, stable } of [
+    { version: "8.0.425", sdk: "10.0.405", stable: true },
+    { version: "8.0.x", sdk: "10.0.405", stable: false },
+    { version: "8.0.425", sdk: "10.0", stable: false },
+  ]) {
+    const { repo, commit } = dotnetFixture({
+      inputs: { "dotnet-version": version, "global-json-file": "global.json" },
+      globalJson: dotnetSdk(sdk),
+    });
+    const since = commit();
+    expect(await detectToolchainChanges({ repo, since })).toMatchObject({
+      status: stable ? "compared" : "unreadable",
+      changed: !stable,
+    });
+  }
+}, 15_000);
+
 test("Rust setup toolchains require an immutable stable release", async () => {
   for (const selector of ["1.96.0", "nightly-2026-04-16", "nightly"]) {
     const { repo, write, commit } = fixture();

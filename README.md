@@ -1123,6 +1123,8 @@ identify an exact stable release. Floating selectors,
 ranges, expressions, empty
 values, or omitted runtime versions report an unreadable snapshot even when
 their committed text is unchanged.
+For `setup-dotnet`, `global-json-file` is read the same way: `sdk.version` must be
+exact, and a `latest*` `rollForward` policy is a floating selector.
 
 On pull requests, run the repository's ordinary Bun typecheck and the probe. The
 shared `rust-napi-ci.yml` workflow runs both when called with `typecheck: true`;
