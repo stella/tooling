@@ -61,7 +61,7 @@
       }
     }
   },
-  "@stll/oxlint-plugin": "0.12.0",
+  "@stll/oxlint-plugin": "0.12.1",
   "lefthook": "2.3.3",
   "node": "26.x",
   "nodeArchiveSha256": {
