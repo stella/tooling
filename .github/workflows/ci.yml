@@ -33,7 +33,7 @@ jobs:
 
       - name: Enforce release intent
         # The repository owner publishes this versioned shared contract.
-        uses: stella/.github/.github/actions/changeset-policy@3696140ee165bd795c038c15e48d33806a8856ac
+        uses: stella/.github/.github/actions/changeset-policy@6bc4fa5aed484467e7fbfcb3921b6a80bdd6846e
         with:
           release-paths: ${{ steps.release-packages.outputs.release-paths }}
           generated-paths: ${{ steps.release-packages.outputs.generated-paths }}
@@ -99,7 +99,7 @@ jobs:
         run: bun run check:publish-contract
 
       - name: Check declared imports
-        uses: stella/.github/.github/actions/npm-declared-imports@3696140ee165bd795c038c15e48d33806a8856ac
+        uses: stella/.github/.github/actions/npm-declared-imports@6bc4fa5aed484467e7fbfcb3921b6a80bdd6846e
         with:
           packages: |
             packages/oxlint-config
